@@ -498,7 +498,7 @@ function OwnerEnd({ view, onChanged }: { view: LiveView; onChanged: () => void }
 
   return (
     <>
-      <FirstUsers campaignId={view.id} users={o.users} contacts={contacts} wanted={f.keepPosted.count}>
+      <FirstUsers campaignId={view.id} users={o.users} contacts={contacts} wanted={f.keepPosted.count} retestUrl={o.retest?.url ?? null}>
         <div className="sg-t-offer">
           <div className="sg-t-offer-switches">
             {!view.inviteOnly && !done ? (

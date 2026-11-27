@@ -1,6 +1,7 @@
 import { announceNewWork } from "@/lib/roster/notify";
 import { notifyBuilders } from "@/lib/builder-updates/notify";
 import { notifyTesters } from "@/lib/tester-updates/notify";
+import { reapSiteVisits } from "@/lib/db/site-visits";
 import { runOperatorTick } from "@/lib/operator/tick";
 import { NextResponse, after, type NextRequest } from "next/server";
 import {
@@ -329,6 +330,13 @@ async function runSweep() {
     console.error("[sweep] builder updates failed:", e instanceof Error ? e.message : e);
     return { tests: 0, sent: 0, failed: 0 };
   });
+
+  // Site visits are kept 90 days (src/lib/db/site-visits.ts); older days are removed here.
+  try {
+    reapSiteVisits(nowSeconds());
+  } catch (e) {
+    console.error("[sweep] site visits reap failed:", e instanceof Error ? e.message : e);
+  }
 
   // AND THE TESTER (28 Nov 2026). A tester who asked Sage to message them hears what happened to their own
   // answer: paid, not paid, passed to the builder, or needs more. Once each (src/lib/tester-updates/).

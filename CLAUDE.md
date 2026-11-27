@@ -146,6 +146,12 @@
 >   - **Earn lists a tester's answers still being checked** (`openTriesOf`).
 >   - **Pastes carry first-touch `?via=`** (`inspection_jobs.via`, migration 0079), and `scripts/vm/growth.mjs`
 >     prints the daily numbers.
+>   - **Visits to Sage's own pages** (`site_visits`, migration 0081, `POST /api/seen` from the top bar): one row
+>     per day, kind of page (never a path or an id) and visitor (the hashed `sg_v` cookie), with one word for
+>     where they came from. No IP address, no user agent; the sweep removes rows after 90 days. `growth.mjs`
+>     prints them beside pastes, so a video that brought visitors who never pasted shows as such.
+>   - **A retest reaches the testers who asked:** while a builder's retest is open, their note to the people who
+>     opted in offers the new test's link (`LiveOwner.retest`, `first-users.tsx`).
 
 ---
 

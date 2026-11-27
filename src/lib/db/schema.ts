@@ -2114,3 +2114,21 @@ export const builderEmails = sqliteTable("builder_emails", {
   updatedAt: integer("updated_at").notNull(),
 });
 export type BuilderEmailRow = typeof builderEmails.$inferSelect;
+
+/**
+ * VISITS TO SAGE'S OWN PAGES (29 Nov 2026). A daily rollup of distinct visitors: one row per UTC day, kind of
+ * page and visitor. `page` is a kind, never a path or an id; `via` is one word (a first-touch tag, or the
+ * referrer's class); `visitor` is the hash of the random `sg_v` cookie. No IP address, no user agent.
+ * `src/lib/db/site-visits.ts`.
+ */
+export const siteVisits = sqliteTable(
+  "site_visits",
+  {
+    day: text("day").notNull(),
+    page: text("page").notNull(),
+    via: text("via").notNull(),
+    visitor: text("visitor").notNull(),
+    firstAt: integer("first_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.page, t.visitor] })],
+);

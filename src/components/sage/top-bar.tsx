@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { SageMark } from "@/components/brand/sage-mark";
 import { BAR_NAV, NEW_TEST_HREF, barPlace } from "@/components/shell/routes";
 import { refreshFounderSession, useFounderSession } from "@/lib/auth/use-founder-session";
+import { tellSageSeen } from "@/lib/site/seen";
 import { rememberVia } from "@/lib/site/via";
 import { Button, ButtonLink } from "./button";
 import { NEW_TEST_EVENT } from "./paste-box";
@@ -32,6 +33,9 @@ export function TopBar() {
 
   // where this person first came from (`?via=tiktok`), kept for the test they may start (src/lib/site/via.ts)
   useEffect(() => rememberVia(), []);
+
+  // one count per page a person opens, by kind of page and where they came from (src/lib/site/seen.ts)
+  useEffect(() => tellSageSeen(pathname), [pathname]);
 
   const newTest = (e: MouseEvent<HTMLAnchorElement>) => {
     // Already on Home: the box is on this page, so take the cursor there instead of navigating.

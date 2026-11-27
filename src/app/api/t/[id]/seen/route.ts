@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getFounderAddress } from "@/lib/auth/founder";
@@ -8,6 +7,7 @@ import { getCampaign } from "@/lib/db/campaigns";
 import { nowSeconds } from "@/lib/db/keys";
 import { countVisits, recordVisit, visitorId, MAX_VISITORS_PER_TEST } from "@/lib/db/test-visits";
 import { siteUrl } from "@/lib/site";
+import { visitorCookie } from "@/lib/site/visitor-cookie";
 import { looksLikeBot, sourceOf, SAGE_HOSTS } from "@/lib/test-page/funnel";
 
 export const runtime = "nodejs";
@@ -24,12 +24,6 @@ export const dynamic = "force-dynamic";
  * crawlers and link previews out. Always 204: a visitor learns nothing from this door, and a draft, an
  * unknown test, the test's own builder and a bot write nothing.
  */
-const COOKIE = "sg_v";
-// first-party, one site, counts for one builder's test only: kept under 13 months, the usual bound for a
-// visit-counting cookie that needs no banner (no IP, no user agent, never shared, never another site)
-const COOKIE_MAX_AGE = 390 * 24 * 3600;
-const COOKIE_SHAPE = /^[A-Za-z0-9_-]{16,64}$/;
-
 const nothing = () => new NextResponse(null, { status: 204, headers: { "cache-control": "no-store" } });
 
 function ownHosts(): string[] {
@@ -54,18 +48,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const step = body.step === "opened" ? "opened" : "view";
 
   const res = nothing();
-  let cookie = req.cookies.get(COOKIE)?.value ?? "";
-  const fresh = !COOKIE_SHAPE.test(cookie);
-  if (fresh) {
-    cookie = randomBytes(16).toString("base64url");
-    res.cookies.set(COOKIE, cookie, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: COOKIE_MAX_AGE,
-    });
-  }
+  const { value: cookie, fresh } = visitorCookie(req, res);
   // A caller that never keeps the cookie is a new visitor every time: past this many, a test takes no new ones.
   if (fresh && countVisits(campaign.id) >= MAX_VISITORS_PER_TEST) return res;
 

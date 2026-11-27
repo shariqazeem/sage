@@ -102,6 +102,8 @@ export interface LiveOwner {
    * them. Null when the test has no product address. Written by code on every read; never a model here.
    */
   users: FirstUsersView | null;
+  /** this builder's later test of the same product, taking answers now (`openRetestOf`): its link, for the people who asked */
+  retest: { url: string } | null;
   /** how far people got, by person: saw the test, signed in, opened the product, answered, paid */
   funnel: TestFunnel;
   /** where people came from, most first */
@@ -291,6 +293,10 @@ export function liveView(campaign: Campaign, viewer: string | null): LiveView {
       seatLink,
       resultPost: post ? post.text : null,
       users: firstUsersView(campaign, findings, { done: phase === "done", now }),
+      retest: (() => {
+        const later = openRetestOf(campaign);
+        return later ? { url: testUrl(later.id) } : null;
+      })(),
       funnel: tracking.funnel,
       sources: tracking.sources,
       activity: activityFor(campaign, { subs, events, job: lookJob }),

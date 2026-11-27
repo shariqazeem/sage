@@ -3,7 +3,8 @@
  * THE FOUNDER'S DAILY NUMBERS (28 Nov 2026).   Usage: node scripts/vm/growth.mjs [--db <path>]
  *
  * Prints, for today (UTC), the last 7 days and the last 30: pastes (outside or ours, and outside by where
- * the builder came from), first looks, paid tests, testers, test visits by source, posts sent, and today's
+ * the builder came from), first looks, paid tests, testers, visits to Sage's own pages and to tests by source,
+ * posts sent, and today's
  * model spend. Run it from the app's folder on the VM.
  *
  * READ-ONLY. It opens the app's database read-only with the app's own better-sqlite3 and writes nothing.
@@ -241,6 +242,40 @@ console.log(`  on alerts now: ${alerts.active ?? 0} active of ${alerts.n ?? 0}`)
 row("  new on alerts", (p) => p.newAlerts);
 row("  social sign-ins", (p) => p.signIns.reduce((s, r) => s + r.n, 0));
 for (const [i, p] of P.entries()) if (p.signIns.length) console.log(`  sign-ins by door, ${PERIODS[i].name}: ${pairs(p.signIns.map((r) => [r.provider, r.n]))}`);
+
+head("SITE VISITS (distinct visitors to Sage's own pages; a visitor is a browser, counted once a day per kind of page)");
+if (!tables.has("site_visits")) console.log("  (this database has no `site_visits` table yet: migration 0081 has not run here)");
+else {
+  const PAGES = ["home", "earn", "docs", "pricing", "test", "record", "other"];
+  const site = PERIODS.map((p) => {
+    const day = new Date(p.since * 1000).toISOString().slice(0, 10);
+    const rows = all("select page, via, visitor, first_at as at from site_visits where day >= ? order by first_at", day);
+    const byPage = new Map();
+    const firstVia = new Map(); // a visitor's source is the first one seen in the window
+    const everyone = new Set();
+    for (const r of rows) {
+      if (!byPage.has(r.page)) byPage.set(r.page, new Set());
+      byPage.get(r.page).add(r.visitor);
+      everyone.add(r.visitor);
+      if (!firstVia.has(r.visitor)) firstVia.set(r.visitor, r.via);
+    }
+    const byVia = new Map();
+    for (const via of firstVia.values()) byVia.set(via, (byVia.get(via) ?? 0) + 1);
+    const pasted = new Map();
+    for (const j of jobs) if (j.at >= p.since && j.via && !isOurs(j.owner)) pasted.set(j.via, (pasted.get(j.via) ?? 0) + 1);
+    return { byPage, byVia: [...byVia].sort((a, b) => b[1] - a[1]), everyone: everyone.size, pasted };
+  });
+  const siteRow = (label, f) => console.log(`${label.padEnd(W)}${site.map((x) => String(f(x)).padStart(12)).join("")}`);
+  siteRow("  all pages", (x) => x.everyone);
+  for (const page of PAGES) siteRow(`  ${page}`, (x) => x.byPage.get(page)?.size ?? 0);
+  for (const [i, x] of site.entries()) console.log(`  by via, ${PERIODS[i].name}: ${pairs(x.byVia)}`);
+  console.log("  visitors who pasted, by via (approximate: the same tag in the same window, not the same person):");
+  for (const [i, x] of site.entries()) {
+    const vias = [...new Set([...x.byVia.map(([v]) => v), ...x.pasted.keys()])].filter((v) => x.pasted.has(v) || !["direct", "sage", "other", "search"].includes(v));
+    const line = vias.map((v) => `${v} ${x.pasted.get(v) ?? 0} of ${x.byVia.find(([k]) => k === v)?.[1] ?? 0}`).join(", ");
+    console.log(`    ${PERIODS[i].name}: ${line || "—"}`);
+  }
+}
 
 head("TEST VISITS (people who opened a test's page, by first source)");
 row("  visitors", (p) => p.visits.reduce((s, r) => s + r.n, 0));

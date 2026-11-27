@@ -73,6 +73,7 @@ export function FirstUsers({
   users: seeded,
   contacts,
   wanted,
+  retestUrl = null,
   children,
 }: {
   campaignId: string;
@@ -82,6 +83,8 @@ export function FirstUsers({
   contacts: readonly KeepPostedContact[];
   /** how many tapped it (the same people, counted on the server) */
   wanted: number;
+  /** the builder's later test of this same product, taking answers now: the people who asked can try the fix */
+  retestUrl?: string | null;
   /** what Sage shares itself: the owner's switches */
   children: ReactNode;
 }) {
@@ -258,6 +261,17 @@ export function FirstUsers({
                 </label>
                 <input id="u-tell-subject" className="sg-field sg-u-words" aria-label="Subject" value={v("tellSubject")} onChange={set("tellSubject")} />
                 <textarea id="u-tell-body" className="sg-t-area" rows={9} aria-label="Your note" value={v("tellBody")} onChange={set("tellBody")} />
+                {/* THE LOOP CLOSES: the people who asked to hear from you can see whether the fix works */}
+                {retestUrl && !v("tellBody").includes(retestUrl) ? (
+                  <div className="sg-t-notice">
+                    <p>Your new test of this product is open. Add its link, and the people who asked can see whether it is better now.</p>
+                    <div className="sg-t-notice-actions">
+                      <Button variant="quiet" size="sm" onClick={() => setEdits((was) => ({ ...was, tellBody: `${v("tellBody").trimEnd()}\n\nThe new version is being tested now, and you can try it too: ${retestUrl}` }))}>
+                        Add the new test&apos;s link
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 <div className="sg-t-share">
                   {emails.length > 0 ? <Go href={mailto({ bcc: emails, subject: v("tellSubject"), body: v("tellBody") })}>Email {emails.length === 1 ? "them" : `all ${emails.length}`}</Go> : null}
                   <CopyButton text={v("tellBody")} label="Copy the note" />

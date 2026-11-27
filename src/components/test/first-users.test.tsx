@@ -162,3 +162,28 @@ describe("Get your first users", () => {
     expect((screen.getByLabelText("The short one") as HTMLTextAreaElement).value).toContain("I paid 10 strangers");
   });
 });
+
+describe("the people who asked can try the fix", () => {
+  const RETEST = "https://sagepays.xyz/t/launch-dropkit-2";
+  const showWithRetest = (retestUrl: string | null) =>
+    render(
+      <FirstUsers campaignId="c1" users={users()} contacts={contacts} wanted={contacts.length} retestUrl={retestUrl}>
+        <p>the switches</p>
+      </FirstUsers>,
+    );
+
+  it("offers the new test's link in the note, once, and only when a later test is open", () => {
+    showWithRetest(RETEST);
+    const body = () => (screen.getByLabelText("Your note") as HTMLTextAreaElement).value;
+    expect(body()).not.toContain(RETEST);
+    fireEvent.click(screen.getByRole("button", { name: /Add the new test's link/ }));
+    expect(body()).toContain(`you can try it too: ${RETEST}`);
+    // added once: the offer goes away when the link is already in the note
+    expect(screen.queryByRole("button", { name: /Add the new test's link/ })).toBeNull();
+  });
+
+  it("says nothing about a retest when there is none", () => {
+    showWithRetest(null);
+    expect(screen.queryByRole("button", { name: /Add the new test's link/ })).toBeNull();
+  });
+});
