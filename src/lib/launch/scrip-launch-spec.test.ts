@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 import { compileDirectCampaign, directCampaignSchema } from "./direct-campaign";
 import { parseWorkProofContract } from "@/lib/deputy/work-proof";
 // the very data the operator script sends (scripts/scrip-launch-job.mjs)
-import { DBC_PROGRAM, SCRIP_PUBLIC_CONFIGS, scripLaunchSpec } from "../../../scripts/scrip-launch-spec.mjs";
+import { DBC_PROGRAM, SCRIP_CONFIGS, scripLaunchSpec } from "../../../scripts/scrip-launch-spec.mjs";
 
 /** The first real-money run's job: it must parse, compile, and carry a proof the judge will actually read. */
 
@@ -27,9 +27,11 @@ describe("the Scrip Curve launch job", () => {
     expect(mission.evidenceRequirements).toEqual(["What is your token for, in a sentence or two?"]);
   });
 
-  it("never pays for a launch on the demonstration config", () => {
-    expect(SCRIP_PUBLIC_CONFIGS).not.toContain("DpxeQVJF5RhG9N6WDREECJPknCc3r4XFgNaQi6AWD4fZ");
-    expect(SCRIP_PUBLIC_CONFIGS).toHaveLength(4);
+  it("counts both kinds of launch scrip.work offers: the four public configs and the savers one", () => {
+    // scrip.work's launch form offers "every fee to savers" (the demonstration config) beside the public preset
+    expect(SCRIP_CONFIGS).toContain("DpxeQVJF5RhG9N6WDREECJPknCc3r4XFgNaQi6AWD4fZ");
+    expect(SCRIP_CONFIGS).toHaveLength(5);
+    expect(new Set(SCRIP_CONFIGS).size).toBe(5);
     expect(DBC_PROGRAM).toBe("dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN");
   });
 

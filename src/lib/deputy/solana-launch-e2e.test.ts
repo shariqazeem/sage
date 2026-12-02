@@ -189,7 +189,7 @@ describe("the Scrip run through the real decision layer", () => {
     expect(wouldPay(d!, c.chainId!)).toBe(false);
   });
 
-  it("a launch on the demonstration config, or from before the job, is held", async () => {
+  it("a launch on a config the job does not name, or from before the job, is held", async () => {
     const { c, mid } = seedScripJob();
     const k = keypair();
     const pool = POOLS.scripPublicQqqx.address;
