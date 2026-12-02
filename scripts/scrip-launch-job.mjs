@@ -55,5 +55,6 @@ if (!res.ok || !out.ok) {
   process.exit(1);
 }
 console.log(`Job written for ${founder}: ${places} places x $${usd.toFixed(2)}.`);
-console.log(`Plan: ${out.planUrl}`);
+const site = (process.env.SAGE_SITE_URL || "https://sagepays.xyz").replace(/\/$/, "");
+console.log(`Plan: ${String(out.planUrl).startsWith("http") ? out.planUrl : `${site}${out.planUrl}`}`);
 console.log("Open it signed in as that wallet, then fund it from your own wallet on Metis.");
