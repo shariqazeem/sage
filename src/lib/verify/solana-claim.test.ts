@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LAUNCH_LINES, b58decode, b58encode, isSolanaAddress, launchClaimMessage, parseLaunchEvidence } from "./solana-claim";
+import { LAUNCH_LINES, addressIn, b58decode, b58encode, isSolanaAddress, launchClaimMessage, parseLaunchEvidence } from "./solana-claim";
 
 /** The browser signs with these and the judge checks with them, so both must read and write the same way. */
 
@@ -29,6 +29,19 @@ describe("isSolanaAddress", () => {
     expect(isSolanaAddress(POOL)).toBe(true);
     expect(isSolanaAddress("0x0deF3d4124D0cd1708aEFfe6C1bC8182342A44D6")).toBe(false);
     expect(isSolanaAddress("StV1DL6CwTryKyV")).toBe(false);
+  });
+});
+
+describe("the address in what a launcher pastes", () => {
+  it("takes a bare address, a launch page link or an explorer link", () => {
+    expect(addressIn(POOL)).toBe(POOL);
+    expect(addressIn(`https://scrip.work/curve/${POOL}`)).toBe(POOL);
+    expect(addressIn(`  https://solscan.io/account/${POOL}?cluster=mainnet  `)).toBe(POOL);
+  });
+
+  it("finds none in a link without one, and never a slice of a signature", () => {
+    expect(addressIn("https://scrip.work/curve/launch")).toBeNull();
+    expect(addressIn(b58encode(new Uint8Array(64).fill(200)))).toBeNull();
   });
 });
 

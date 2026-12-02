@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/sage/button";
 import { short } from "@/lib/format";
-import { LAUNCH_LINES, b58encode, isSolanaAddress, launchClaimMessage } from "@/lib/verify/solana-claim";
+import { LAUNCH_LINES, addressIn, b58encode, isSolanaAddress, launchClaimMessage } from "@/lib/verify/solana-claim";
 
 /**
  * PROVE THE LAUNCH IS YOURS (2 Dec 2026). On a job that pays for a token launched on a Solana launchpad, the
@@ -72,7 +72,8 @@ export function SolanaLaunchClaim({
   const [signed, setSigned] = useState<SignedLaunch | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const address = pool.trim();
+  // a pasted launch page or explorer link works as well as the bare address it carries
+  const address = addressIn(pool) ?? pool.trim();
   const valid = isSolanaAddress(address);
 
   // a signature names one pool and one payee: change either and it no longer stands
@@ -124,14 +125,14 @@ export function SolanaLaunchClaim({
       <input
         id={id}
         className="sg-field"
-        placeholder="Your pool's address (or your token's)"
+        placeholder="Your launch's page link, or its pool address"
         value={pool}
         disabled={disabled || busy}
         autoComplete="off"
         spellCheck={false}
         onChange={(e) => setPool(e.target.value)}
       />
-      {address && !valid ? <p className="sg-small sg-note-problem">That isn&apos;t a Solana address.</p> : null}
+      {pool.trim() && !valid ? <p className="sg-small sg-note-problem">That isn&apos;t a launch&apos;s link or a Solana address.</p> : null}
       {signed ? (
         <p className="sg-small">
           Signed by <span className="sg-mono sg-ink">{short(signed.wallet)}</span>. This proves the launch is yours.

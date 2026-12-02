@@ -63,6 +63,18 @@ export function isSolanaAddress(s: string): boolean {
   return b !== null && b.length === 32;
 }
 
+/**
+ * The Solana address in what a person pasted: a bare address, or a link that carries one (a launchpad's page,
+ * scrip.work/curve/<pool>, or an explorer's). Whole tokens only, never a slice of a longer run. Null when there is
+ * none.
+ */
+export function addressIn(pasted: string): string | null {
+  for (const m of pasted.trim().matchAll(/(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g)) {
+    if (isSolanaAddress(m[0])) return m[0];
+  }
+  return null;
+}
+
 /** The one message a launcher signs. The payee is written in lowercase so a checksum's casing never matters. */
 export function launchClaimMessage(pool: string, payee: string, testId: string): string {
   return ["Sage: this launch is mine.", `Pool: ${pool}`, `Pay: ${payee.toLowerCase()}`, `Test: ${testId}`].join("\n");

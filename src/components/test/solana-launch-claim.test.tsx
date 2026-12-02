@@ -51,11 +51,21 @@ describe("proving a launch is yours", () => {
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringMatching(/Sign in first/));
   });
 
+  it("takes the launch's page link and signs for the pool it names", async () => {
+    const signMessage = phantom();
+    const onChange = vi.fn();
+    render(<SolanaLaunchClaim id="l" payee={PAYEE} testId="job-1" onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText("Your launch"), { target: { value: `https://scrip.work/curve/${POOL}` } });
+    fireEvent.click(screen.getByRole("button", { name: /Sign with your Solana wallet/ }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ pool: POOL, wallet: CREATOR, signature: b58encode(SIG) }));
+    expect(new TextDecoder().decode((signMessage.mock.calls[0] as unknown as [Uint8Array])[0])).toBe(launchClaimMessage(POOL, PAYEE, "job-1"));
+  });
+
   it("won't sign something that is not a Solana address", () => {
     phantom();
     render(<SolanaLaunchClaim id="l" payee={PAYEE} testId="job-1" onChange={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Your launch"), { target: { value: "0xnotsolana" } });
-    expect(screen.getByText(/isn't a Solana address/)).toBeTruthy();
+    expect(screen.getByText(/isn't a launch's link or a Solana address/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /Sign with your Solana wallet/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
