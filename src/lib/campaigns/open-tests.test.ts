@@ -14,13 +14,21 @@ const kinds: Record<string, "testing" | "gig" | "grant"> = { t1: "testing", t2: 
 
 describe("openTests", () => {
   it("keeps testing work only, and counts its places and tests", () => {
-    const out = openTests([row("t1", 3), row("t1", 2), row("g1", 5), row("t2", 1), row("r1", 4)], (id) => kinds[id] ?? null);
+    const out = openTests([row("t1", 3), row("t1", 2), row("g1", 5), row("t2", 1), row("r1", 4)], (id) => kinds[id] ?? null, () => false);
     expect(out.rows.map((r) => r.campaignId)).toEqual(["t1", "t1", "t2"]);
     expect(out.places).toBe(6);
     expect(out.tests).toBe(2);
   });
 
+  it("lists a pay-for-work job whose proof is a real use of a product, and no other gig or grant", () => {
+    const use = (id: string) => id === "g2";
+    const out = openTests([row("t1", 3), row("g1", 5), row("g2", 4), row("r1", 2)], (id) => ({ ...kinds, g2: "gig" as const })[id] ?? null, use);
+    expect(out.rows.map((r) => r.campaignId)).toEqual(["t1", "g2"]);
+    expect(out.places).toBe(7);
+    expect(out.tests).toBe(2);
+  });
+
   it("drops a campaign it can't find", () => {
-    expect(openTests([row("gone", 3)], () => null)).toEqual({ rows: [], places: 0, tests: 0 });
+    expect(openTests([row("gone", 3)], () => null, () => true)).toEqual({ rows: [], places: 0, tests: 0 });
   });
 });

@@ -2,7 +2,9 @@
 // component that imports CSS drags PostCSS into every component test that renders it
 import "@/styles/live.css";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { paysForRealUse } from "@/lib/campaigns/use-proof";
+import { testPath } from "@/lib/site/test-path";
 import { SageMark } from "@/components/brand/sage-mark";
 import { getAddress } from "viem";
 import { Check, ShieldCheck } from "lucide-react";
@@ -94,6 +96,8 @@ export default async function CampaignPublicPage({
   ensureFlagshipCampaign();
   const campaign = getCampaign(slug);
   if (!campaign) notFound();
+  // a job paid for a real use is answered on its test page, where the launch's signing step lives
+  if (paysForRealUse(campaign.id)) redirect(testPath(campaign.id));
 
   /**
    * ── The mission board — real per-mission economics, testnet-truthful ──
