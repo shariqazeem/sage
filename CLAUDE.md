@@ -155,9 +155,12 @@
 
 > **2 Dec 2026 (the founder's decisions): Sage gets real people to USE what you built.** "lets just get fix to
 > the idea i proposed earlier that sage will get real people to use it." The promise moves from "test" to "use"
-> (testing is how Sage checks a use was real). The Stop identity is retired ("website design is ok, just the logo
-> and branding"); a second /flagship run is under way. The plan is `docs/relaunch/2026-12-02-real-people.md`
-> (internal).
+> (testing is how Sage checks a use was real). **The Stop stays:** a second /flagship run chose "Seat taken"
+> (chairs, `~/projects/sage-launch/design/v2/`) and the founder declined it the same day ("i dont like seats taken
+> one, lets just keep current one and focus on product itself"), so §5 stands. **No World ID:** prod runs
+> `IDENTITY_SOCIAL_CEILING_USD=100`, so no place up to $100 asks for it (the founder: "do something else rather than
+> world id"); a person takes a place with a Google or X sign-in, one place per account. The plan is
+> `docs/relaunch/2026-12-02-real-people.md` (internal).
 > - **The first real-money run is the founder's own Solana launchpad, Scrip Curve** (scrip.work; repo `webgold`):
 >   people are paid to launch a real token there (5+ launches unlock a hackathon prize). Tell the prize's sponsor
 >   it is a paid launch campaign; never pay for buys or volume; never launch from our own wallets.
