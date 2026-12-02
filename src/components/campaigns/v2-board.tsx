@@ -39,6 +39,7 @@ import {
   hasAnyAnswer,
 } from "@/lib/campaigns/evidence-answers";
 import { buildEvidenceClaim, postEvidence, signEvmEvidenceClaim, type EvidenceInput } from "@/lib/campaigns/submit-evidence";
+import type { VerificationKindView } from "@/lib/campaigns/v2-economics";
 import type { DecisionBrief } from "@/lib/deputy/brain-core";
 import {
   DeputyAssessmentCard,
@@ -68,7 +69,7 @@ export interface MissionView {
   /** P16 — "observation-based" missions are founder-approved after Sage's assessment (never auto-paid). */
   verifiabilityClass?: "url-verifiable" | "observation-based";
   /** the operator's verification contract kind — keys the evidence coaching below. */
-  verificationKind?: "artifact_url" | "public_url" | "onchain_tx" | "onchain_state" | "sage_record" | "observation";
+  verificationKind?: VerificationKindView;
 }
 
 interface MySubmission {
@@ -549,6 +550,8 @@ function MissionCard({
           </>
         ) : mission.verificationKind === "sage_record" ? (
           "Your job's link on Sage (or your receipt)"
+        ) : mission.verificationKind === "solana_launch" ? (
+          "Your pool's address (sign it on the test page)"
         ) : (
           "Public evidence link"
         )}
@@ -560,7 +563,9 @@ function MissionCard({
             ? "https://… only if you have a public link to add"
             : mission.verificationKind === "sage_record"
               ? "https://sagepays.xyz/c/… or https://sagepays.xyz/proof/…"
-              : "https://… a public link to your proof"
+              : mission.verificationKind === "solana_launch"
+                ? "Answer on this job's test page: it asks your Solana wallet to sign"
+                : "https://… a public link to your proof"
         }
         value={evidence}
         onChange={(e) => setEvidence(e.target.value)}
@@ -859,7 +864,7 @@ function EvidenceCoaching({
   evidenceList: string[];
   observation?: boolean;
   requirementsShown?: boolean;
-  kind?: "artifact_url" | "public_url" | "onchain_tx" | "onchain_state" | "sage_record" | "observation";
+  kind?: VerificationKindView;
 }) {
   const list = requirementsShown ? [] : evidenceList;
   if (observation) {
@@ -929,6 +934,23 @@ function EvidenceCoaching({
               someone else&apos;s page, a copy of another submission with your address swapped in, a page
               without your wallet on it, screenshots, or anything behind a login. Sage fetches the link
               itself and checks the page carries your marker.
+            </span>
+          </div>
+        </>
+      ) : kind === "solana_launch" ? (
+        <>
+          <div className="tb-coach-row">
+            <span className="ok">Works</span>
+            <span>
+              your own launch on this launchpad, made after the job opened, from your own Solana wallet, answered on
+              the job&apos;s test page, which asks that wallet to sign one message. Sage reads the launch on Solana.
+            </span>
+          </div>
+          <div className="tb-coach-row">
+            <span className="no">Won&apos;t work</span>
+            <span>
+              someone else&apos;s launch, a launch from before the job opened, a launch on another launchpad, or a
+              pool or creator wallet that already counted for someone else.
             </span>
           </div>
         </>

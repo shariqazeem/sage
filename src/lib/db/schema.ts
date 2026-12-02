@@ -2132,3 +2132,21 @@ export const siteVisits = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.day, t.page, t.visitor] })],
 );
+
+/**
+ * A SOLANA LAUNCH COUNTS ONCE PER JOB (migration 0082, 2 Dec 2026): a pool, and the wallet that created it, are
+ * claimed by the first person whose answer passes the `solana_launch` check (`db/solana-launch-claims.ts`).
+ */
+export const solanaLaunchClaims = sqliteTable(
+  "solana_launch_claims",
+  {
+    campaignId: text("campaign_id").notNull(),
+    pool: text("pool").notNull(),
+    creator: text("creator").notNull(),
+    /** the payout wallet of the person whose answer claimed it */
+    wallet: text("wallet").notNull(),
+    submissionId: text("submission_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.campaignId, t.pool] }), uniqueIndex("solana_launch_claims_creator").on(t.campaignId, t.creator)],
+);

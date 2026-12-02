@@ -17,6 +17,7 @@ export type VerificationKind =
   | "artifact_url" // a URL of a created object; live AND carries a tester-specific marker
   | "public_url" // reach a public URL, quote specific expected text (the existing url-verifiable lane)
   | "sage_record" // something the worker did ON Sage, looked up in Sage's own records (no page to read)
+  | "solana_launch" // a token launched on a Solana bonding-curve launchpad, read from Solana and signed by its creator
   | "observation"; // a written account matched against Sage's own private eyes (the existing P16 judge)
 
 /** How strongly a verified result was established — for the receipt and the autopay gate. */
@@ -192,12 +193,31 @@ export interface SageRecordContract {
   founderConfirms?: boolean;
 }
 
+/**
+ * A LAUNCH ON A SOLANA LAUNCHPAD (2 Dec 2026). A builder pays people to launch a real token on their launchpad
+ * (the first was the founder's own, Scrip Curve: Meteora Dynamic Bonding Curve pools on Scrip's configs).
+ * The pool is read from Solana itself, never from a page: it must belong to `program`, sit on one of the
+ * launchpad's own `configs`, have gone live after this job did, and its creator must sign Sage's claim message
+ * (`solana-claim.ts`), because a creator's address can be copied off the chain by anyone. One pool and one
+ * creator wallet count once per job.
+ */
+export interface SolanaLaunchContract {
+  kind: "solana_launch";
+  /** the bonding-curve program every pool must belong to */
+  program: string;
+  /** the launchpad's own pool configs; a pool on any other config is another launchpad's */
+  configs: string[];
+  /** the founder confirms each one before it pays (see OnchainTxContract.founderConfirms) */
+  founderConfirms?: boolean;
+}
+
 export type VerificationContract =
   | OnchainTxContract
   | OnchainStateContract
   | ArtifactUrlContract
   | PublicUrlContract
   | SageRecordContract
+  | SolanaLaunchContract
   | ObservationContract;
 
 /** The outcome of checking one submission against one contract. */
@@ -222,6 +242,7 @@ export function strengthOf(kind: VerificationKind): VerificationStrength {
     case "onchain_tx":
     case "onchain_state":
     case "sage_record":
+    case "solana_launch":
       return "deterministic";
     case "artifact_url":
     case "public_url":

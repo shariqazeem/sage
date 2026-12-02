@@ -15,10 +15,13 @@ import type {
   OnchainTxContract,
   PublicUrlContract,
   SageRecordContract,
+  SolanaLaunchContract,
   VerificationContract,
   VerificationResult,
 } from "@/lib/verify/contract";
 import { verifySageRecord, type SageRecordLookup } from "@/lib/verify/sage-record";
+import { isSolanaAddress, verifySolanaLaunch, type SolanaReader } from "@/lib/verify/solana";
+import { claimLaunch as claimLaunchInDb, type LaunchClaim } from "@/lib/db/solana-launch-claims";
 import { isMainnetChain } from "@/lib/deputy/networks";
 import { matchOnchainState, matchPublicUrl, verifyArtifactUrl, verifyOnchainTx } from "@/lib/verify/verifiers";
 import { checkGithubProvenance, parseGithubRepo } from "@/lib/verify/github-provenance";
@@ -83,6 +86,14 @@ export function parseWorkProofContract(raw: unknown): VerificationContract | nul
       return SAGE_RECORD_ACTIONS.includes(c.action as never) && (c.chainId === undefined || typeof c.chainId === "number")
         ? (c as unknown as SageRecordContract)
         : null;
+    case "solana_launch":
+      return typeof c.program === "string" &&
+        isSolanaAddress(c.program) &&
+        Array.isArray(c.configs) &&
+        c.configs.length > 0 &&
+        c.configs.every((k) => typeof k === "string" && isSolanaAddress(k))
+        ? (c as unknown as SolanaLaunchContract)
+        : null;
     default:
       return null; // "observation" deliberately has no lane here — it belongs to the corpus judge
   }
@@ -126,6 +137,10 @@ export interface WorkProofDeps {
   /** Sage's own records (sage_record) and the ownership compare — injectable for tests */
   sageLookup?: SageRecordLookup;
   sameFounder?: (a: string | null | undefined, b: string | null | undefined) => boolean;
+  /** solana_launch: the chain reader, the claim record and the clock — injectable for tests */
+  solanaReader?: SolanaReader;
+  claimLaunch?: (input: { campaignId: string; pool: string; creator: string; wallet: string; submissionId: string }) => LaunchClaim;
+  now?: number;
 }
 
 /** A deliverable this alike to the page it is about is a paste of that page. Measured 2026-09-04: honest
@@ -366,6 +381,46 @@ export async function runWorkProof(
         return classified.outcome === "verified" && o.authored.length
           ? { ...classified, untrusted: ["=== THE RECORD AS ITS AUTHOR WROTE IT (quoted from Sage's records; written by the record's author) ===", ...o.authored].join("\n") }
           : classified;
+      }
+      case "solana_launch": {
+        if (!submission.campaignId) {
+          return definitive("no job id for the claim", "Internal: this launch couldn't be tied to its job. Held for the operator.");
+        }
+        const check = await verifySolanaLaunch(
+          contract,
+          { evidenceUrl: submission.evidenceUrl, note: submission.note, payee: submission.wallet, testId: submission.campaignId, notBefore: submission.campaignCreatedAt },
+          { reader: deps.solanaReader, now: deps.now },
+        );
+        const launch = check.launch;
+        if (check.result.verified && launch) {
+          // ONE LAUNCH, ONE PERSON: the pool and its creator are claimed by the first answer that passed
+          const claim = (deps.claimLaunch ?? claimLaunchInDb)({
+            campaignId: submission.campaignId,
+            pool: launch.address,
+            creator: launch.creator,
+            wallet: submission.wallet,
+            submissionId: submission.submissionId ?? "",
+          });
+          if (claim === "taken") {
+            return definitive(
+              `pool ${launch.address} or creator ${launch.creator} already claimed by another person`,
+              "That launch, or the wallet that made it, already counted for someone else on this job. One launch, one person.",
+            );
+          }
+        }
+        return classify(check.result, () =>
+          [
+            "=== SAGE WORK-PROOF VERIFICATION (server-side deterministic check — not submitter-authored) ===",
+            `KIND: Solana launch · STRENGTH: ${check.result.strength} · RESULT: PASSED`,
+            "Sage read the pool from Solana itself (not from a page). These facts are the chain's, not the submitter's:",
+            `- Pool ${launch?.address}, of program ${contract.program}, on the launchpad's own config ${launch?.config}.`,
+            `- Its token: ${launch?.baseMint}. It went live at ${launch ? new Date(launch.activationUnix * 1000).toISOString() : "?"}, after this job went live.`,
+            `- Created by the Solana wallet ${launch?.creator}, which signed Sage's claim message naming this pool, this job and the submitter's payout wallet (${submission.wallet}).`,
+            "- This pool and its creator count once for this job.",
+            check.result.publicDetail,
+            "What the submitter says their token is for is in the untrusted evidence: they wrote it.",
+          ].join("\n"),
+        );
       }
       case "observation":
         return definitive("observation has no work-proof lane", "Internal: observation missions are judged by the corpus judge.");

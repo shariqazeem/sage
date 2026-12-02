@@ -153,6 +153,26 @@
 >   - **A retest reaches the testers who asked:** while a builder's retest is open, their note to the people who
 >     opted in offers the new test's link (`LiveOwner.retest`, `first-users.tsx`).
 
+> **2 Dec 2026 (the founder's decisions): Sage gets real people to USE what you built.** "lets just get fix to
+> the idea i proposed earlier that sage will get real people to use it." The promise moves from "test" to "use"
+> (testing is how Sage checks a use was real). The Stop identity is retired ("website design is ok, just the logo
+> and branding"); a second /flagship run is under way. The plan is `docs/relaunch/2026-12-02-real-people.md`
+> (internal).
+> - **The first real-money run is the founder's own Solana launchpad, Scrip Curve** (scrip.work; repo `webgold`):
+>   people are paid to launch a real token there (5+ launches unlock a hackathon prize). Tell the prize's sponsor
+>   it is a paid launch campaign; never pay for buys or volume; never launch from our own wallets.
+> - **A new proof kind, `solana_launch`** (`src/lib/verify/solana.ts`, `solana-claim.ts`): the pool is read from
+>   Solana with plain JSON-RPC, never from a page. It must be a Meteora DBC pool (424 bytes; config at byte 72,
+>   creator at 104, token at 136, go-live time at 296, measured on Scrip's two mainnet pools) on one of the job's
+>   configs, gone live after the job did, and its creator must sign `launchClaimMessage` (pool, payout wallet,
+>   job): a creator's address can be copied off the chain, a signature cannot. The test page's step is
+>   `SolanaLaunchClaim` (Phantom, Solflare, Backpack). One pool and one creator wallet count once per job
+>   (`solana_launch_claims`, migration 0082). A pass still goes to the judge and the frozen gate.
+> - **An operator-written job** (`POST /api/admin/direct`, SAGE_ADMIN_SECRET): the same direct-campaign spec, owned
+>   by a named founder wallet, which funds it from its own wallet. `node scripts/scrip-launch-job.mjs <wallet>
+>   [places] [usd]` (`--dry` prints it) writes the Scrip job; its data is `scripts/scrip-launch-spec.mjs`, held
+>   against the schema by `src/lib/launch/scrip-launch-spec.test.ts`.
+
 ---
 
 ## 1. Product
@@ -895,6 +915,7 @@ value hard-fails). Vars marked † are read directly via `process.env` and are *
 | `TELEGRAM_MISSIONS_CHAT_ID` † | Sage's public Telegram channel of open tests (`src/lib/telegram/missions-channel.ts`): a shared test is posted once, with a Take a place button. The bot must be an admin | No channel posts |
 | `TELEGRAM_LAUNCH_ON_WEB` † | `"1"`: a launch asked for in chat hands over the test's page (`/t/<id>`) to pay from the founder's own wallet, instead of spending from the chat's server wallet (Metis Rise counts only user-controlled wallets from 1 Dec 2026) | The chat wallet launches as before |
 | `RESEND_API_KEY` † / `SAGE_EMAIL_FROM` † | Builder updates by email (`src/lib/builder-updates/email-core.ts`, 28 Nov 2026): Resend's HTTP API key and the sender (`Sage <updates@…>`, a domain verified at Resend). BOTH set arms the channel: a builder may turn on email at the address their own sign-in carries, and `notifyBuilders` sends the same notices there, each with a signed one-click stop link (needs `SAGE_SESSION_SECRET`). Testers are never emailed | No email door is offered and nothing is sent |
+| `SOLANA_RPC_URL` † | The Solana endpoint the `solana_launch` check reads (`src/lib/verify/solana.ts`); it may carry a provider key, so it is never logged | Solana's public mainnet endpoint |
 | `NEXT_PUBLIC_LOGIN_X` † / `NEXT_PUBLIC_PAY_FROM_EMBEDDED` † | Build time. `1` shows Sign in with X (once it is on in Privy) / lets an email or Google sign-in pay for a test from its Privy embedded wallet (`src/lib/own-wallet/`; switch on after one live payment) | No X button / an email session pays with MetaMask or its Sage account |
 
 ---

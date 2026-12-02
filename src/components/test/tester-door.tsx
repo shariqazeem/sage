@@ -21,6 +21,7 @@ import { chainConfig } from "@/lib/deputy/networks";
 import { short } from "@/lib/format";
 import type { LiveMission, LiveView } from "@/lib/test-page/live";
 import { tellSage } from "./beacon";
+import { SolanaLaunchClaim, launchLines, type SignedLaunch } from "./solana-launch-claim";
 import { useWallet } from "@/lib/wallet/use-wallet";
 
 const emailDoor = (): boolean => !!process.env.NEXT_PUBLIC_PRIVY_LOGIN_APP_ID?.trim();
@@ -119,6 +120,8 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
   const [answers, setAnswers] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [link, setLink] = useState("");
+  // a launch on a Solana launchpad: the pool and the creator's signature, from SolanaLaunchClaim
+  const [launchClaim, setLaunchClaim] = useState<SignedLaunch | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [doorDemanded, setDoorDemanded] = useState(false);
@@ -143,8 +146,9 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
   const account = core ? composeCoreAccount(answers) : prompts.length > 0 ? composeAccount(answers) : note.trim();
   const answered = prompts.length > 0 ? hasAnyAnswer(answers) : note.trim().length > 0;
   const needsLink = mission.verifiabilityClass === "url-verifiable";
+  const launch = mission.verificationKind === "solana_launch";
   const coreMissing = core ? unansweredPrompts(prompts, answers).length + (reached ? 0 : 1) + (again ? 0 : 1) : 0;
-  const canSend = core ? coreMissing === 0 : needsLink ? link.trim().length > 0 : answered;
+  const canSend = core ? coreMissing === 0 : launch ? launchClaim !== null && answered : needsLink ? link.trim().length > 0 : answered;
 
   const loadMine = useCallback(async () => {
     if (!signedIn) {
@@ -228,8 +232,9 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
         campaignIdHash: view.campaignIdHash,
         chainId: view.chainId,
         mission,
-        evidenceUrl: link.trim(),
-        note: account,
+        // a launch travels as its explorer page and the signed claim the judge reads back (parseLaunchEvidence)
+        evidenceUrl: launch && launchClaim ? `https://solscan.io/account/${launchClaim.pool}` : link.trim(),
+        note: launch && launchClaim ? `${account}\n\n${launchLines(launchClaim)}` : account,
         tester: getAddress(address),
       };
       const claim = buildEvidenceClaim(input);
@@ -262,7 +267,7 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
     } finally {
       setBusy(false);
     }
-  }, [address, signerIsEmbedded, signerIsInjected, embedded, wallet, view.id, view.campaignIdHash, view.chainId, mission, link, account, loadMine, onChanged, core, reached, again]);
+  }, [address, signerIsEmbedded, signerIsInjected, embedded, wallet, view.id, view.campaignIdHash, view.chainId, mission, link, account, loadMine, onChanged, core, reached, again, launch, launchClaim]);
 
   const each = usd(mission.rewardBase);
   const left = mission.remainingSlots;
@@ -418,7 +423,7 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
                   <textarea
                     id={`q-${mission.missionKey}-${i}`}
                     className="sg-t-area"
-                    placeholder="In your own words: what did you actually see?"
+                    placeholder={launch ? "In your own words" : "In your own words: what did you actually see?"}
                     value={answers[i] ?? ""}
                     disabled={busy}
                     onChange={(e) => {
@@ -441,10 +446,14 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
                 <textarea id={`q-${mission.missionKey}`} className="sg-t-area" placeholder="In your own words: what did you actually see?" value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
               </div>
             )}
-            <div className="sg-t-q">
-              <label htmlFor={`l-${mission.missionKey}`}>{needsLink ? "The link that shows it" : "A link, if you have one"}</label>
-              <input id={`l-${mission.missionKey}`} className="sg-field" inputMode="url" placeholder="https://" value={link} disabled={busy} onChange={(e) => setLink(e.target.value)} />
-            </div>
+            {launch ? (
+              <SolanaLaunchClaim id={`l-${mission.missionKey}`} payee={address ?? null} testId={view.id} disabled={busy} onChange={setLaunchClaim} />
+            ) : (
+              <div className="sg-t-q">
+                <label htmlFor={`l-${mission.missionKey}`}>{needsLink ? "The link that shows it" : "A link, if you have one"}</label>
+                <input id={`l-${mission.missionKey}`} className="sg-field" inputMode="url" placeholder="https://" value={link} disabled={busy} onChange={(e) => setLink(e.target.value)} />
+              </div>
+            )}
             <Button type="submit" wide disabled={busy || !canSend}>
               {busy ? <Loader2 size={16} className="sg-spin" aria-hidden /> : null}
               {busy ? "Sending" : mine ? "Send my improved answer" : "Send my answer"}

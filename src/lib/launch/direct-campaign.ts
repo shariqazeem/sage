@@ -11,6 +11,7 @@ import { refusedWork } from "./work-policy";
 import { verifyChain } from "@/lib/verify/chains";
 import { isMainnetChain } from "@/lib/deputy/networks";
 import { proofFeasibility } from "./proof-feasibility";
+import { isSolanaAddress } from "@/lib/verify/solana-claim";
 import type { VerificationContract } from "@/lib/verify/contract";
 import { createInspectionJob, updateInspectionJob } from "@/lib/db/inspection";
 import { approveRevision, createRevision } from "@/lib/db/plan-revisions";
@@ -191,6 +192,16 @@ const sageRecordSchema = z.object({
   founderConfirms: z.boolean().optional(),
 });
 
+/** solana_launch — a token launched on a Solana bonding-curve launchpad: the program and the launchpad's own
+ *  configs, each a Solana address (verify/contract.ts). The pool is read from Solana; its creator signs. */
+const solanaAddress = z.string().refine(isSolanaAddress, "a Solana address (base58, 32 bytes)");
+const solanaLaunchSchema = z.object({
+  kind: z.literal("solana_launch"),
+  program: solanaAddress,
+  configs: z.array(solanaAddress).min(1).max(8),
+  founderConfirms: z.boolean().optional(),
+});
+
 /** `observation` is STRUCTURALLY absent: a direct campaign has no private corpus (Sage never
  *  browsed), so an observation-judged milestone could never be judged honestly. */
 const contractSchema = z.discriminatedUnion("kind", [
@@ -199,6 +210,7 @@ const contractSchema = z.discriminatedUnion("kind", [
   artifactUrlSchema,
   publicUrlSchema,
   sageRecordSchema,
+  solanaLaunchSchema,
 ]);
 
 const milestoneSchema = z.object({
@@ -443,6 +455,10 @@ function evidenceRequirement(c: VerificationContract): string {
       return c.action === "launched_job"
         ? "The link to the job you launched on Sage (sagepays.xyz/c/…), submitted from the account you launched it with. Sage checks its own records: the job must be funded, on a real network, and launched after this job went live."
         : "The link to your Sage receipt (sagepays.xyz/proof/…) for a payout Sage made you, submitted from the account you were paid in. Sage checks its own records: the payout must be after this job went live.";
+    case "solana_launch":
+      // the one question the answer box asks; the pool and the creator's signature are the test page's own step
+      // (SolanaLaunchClaim), so asking for them here would ask twice
+      return "What is your token for, in a sentence or two?";
     case "observation":
       // unreachable — the schema has no observation arm; kept for exhaustiveness.
       return "A written account of what you did.";
@@ -461,6 +477,8 @@ function verificationMethod(c: VerificationContract): string {
       return "The submitted public URL is fetched and must contain the operator's required text.";
     case "sage_record":
       return "Deterministic check in Sage's own records: the job or payout the worker names is looked up by Sage itself, never read off a page.";
+    case "solana_launch":
+      return "Deterministic Solana read: the pool is read from the chain and must be on one of the launchpad's own configs, gone live after this job did, and created by the Solana wallet that signs Sage's claim message.";
     case "observation":
       return "Judged against Sage's own observations.";
   }
@@ -475,6 +493,11 @@ function conditionsFor(c: VerificationContract): string[] {
       return ["The artifact must be publicly reachable and carry your own marker."];
     case "sage_record":
       return ["Submit from the same account you launched the job from (or were paid in): Sage checks its own records for it."];
+    case "solana_launch":
+      return [
+        "Launch from your own Solana wallet, then sign Sage's message with that same wallet: the check is bound to it.",
+        "One launch per person: a pool, and the wallet that created it, count once for this job.",
+      ];
     default:
       return [];
   }
