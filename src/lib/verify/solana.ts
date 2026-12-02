@@ -34,6 +34,38 @@ export interface DbcPool {
   migrated: boolean;
 }
 
+/** The pool's launch, read from its first transaction: the launcher's own name, symbol and metadata link. */
+export interface PoolLaunch {
+  signature: string;
+  blockTime: number | null;
+  name: string | null;
+  symbol: string | null;
+  uri: string | null;
+}
+
+/**
+ * A Dynamic Bonding Curve launch instruction's arguments: an 8-byte instruction tag, then the token's name, symbol
+ * and metadata link as three length-prefixed strings. Null when the data is not that shape. Pure.
+ */
+export function launchArgs(data: Uint8Array): { name: string; symbol: string; uri: string } | null {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let at = 8;
+  const out: string[] = [];
+  for (let k = 0; k < 3; k++) {
+    if (at + 4 > data.length) return null;
+    const len = view.getUint32(at, true);
+    at += 4;
+    if (len > 300 || at + len > data.length) return null;
+    try {
+      out.push(new TextDecoder("utf-8", { fatal: true }).decode(data.subarray(at, at + len)));
+    } catch {
+      return null;
+    }
+    at += len;
+  }
+  return { name: out[0], symbol: out[1], uri: out[2] };
+}
+
 /** Decode a pool account. Null when it is not a pool of `program` in the measured layout. Pure. */
 export function decodeDbcPool(address: string, owner: string, data: Uint8Array, program: string = DBC_PROGRAM): DbcPool | null {
   if (owner !== program || data.length !== DBC_POOL_SIZE) return null;
@@ -69,6 +101,8 @@ export interface SolanaReader {
   account(address: string): Promise<{ owner: string; data: Uint8Array } | null>;
   /** pools of `program` whose token is `mint` */
   poolsOfMint(program: string, mint: string): Promise<string[]>;
+  /** the pool's launch, from its first transaction (optional: a reader without it reports no name) */
+  launch?(pool: string, program: string): Promise<PoolLaunch | null>;
 }
 
 /** The endpoint: SOLANA_RPC_URL (it may carry a provider key, so it is never logged), else Solana's public one. */
@@ -102,6 +136,33 @@ export function solanaReader(fetchImpl: typeof fetch = fetch, url: string = sola
       ])) as Array<{ pubkey: string }>;
       return (r ?? []).map((a) => a.pubkey);
     },
+    async launch(pool, program) {
+      // a pool's first transaction is its launch: walk its signatures back (a new pool has a handful)
+      let before: string | undefined;
+      let oldest: { signature: string; blockTime: number | null } | null = null;
+      for (let page = 0; page < 5; page++) {
+        const sigs = (await call("getSignaturesForAddress", [pool, { limit: 1000, ...(before ? { before } : {}) }])) as Array<{ signature: string; blockTime: number | null }>;
+        if (!sigs?.length) break;
+        oldest = sigs[sigs.length - 1];
+        if (sigs.length < 1000) break;
+        before = oldest.signature;
+      }
+      if (!oldest) return null;
+      type Ix = { programId?: string; data?: string; accounts?: string[] };
+      const tx = (await call("getTransaction", [oldest.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }])) as {
+        blockTime?: number | null;
+        transaction?: { message?: { instructions?: Ix[] } };
+        meta?: { innerInstructions?: Array<{ instructions?: Ix[] }> };
+      } | null;
+      const all: Ix[] = [...(tx?.transaction?.message?.instructions ?? []), ...(tx?.meta?.innerInstructions ?? []).flatMap((i) => i.instructions ?? [])];
+      for (const ix of all) {
+        if (ix.programId !== program || !ix.data || !(ix.accounts ?? []).includes(pool)) continue;
+        const bytes = b58decode(ix.data, 4096);
+        const args = bytes ? launchArgs(bytes) : null;
+        if (args) return { signature: oldest.signature, blockTime: tx?.blockTime ?? oldest.blockTime, ...args };
+      }
+      return { signature: oldest.signature, blockTime: tx?.blockTime ?? oldest.blockTime, name: null, symbol: null, uri: null };
+    },
   };
 }
 
@@ -109,6 +170,8 @@ export interface LaunchCheck {
   result: VerificationResult;
   /** the pool that passed, for the claim record and the judge's report */
   launch?: DbcPool;
+  /** its launch transaction, and the name and symbol its launcher wrote (untrusted: the launcher chose them) */
+  token?: PoolLaunch | null;
 }
 
 const refused = (detail: string, publicDetail: string): LaunchCheck => ({ result: { verified: false, strength: "deterministic", detail, publicDetail } });
@@ -190,8 +253,11 @@ export async function verifySolanaLaunch(
       "That signature isn't from the wallet that launched this pool, or it was made for another pool or payout wallet. Sign again on the test page with the wallet you launched from.",
     );
   }
+  // the launcher's own name and symbol, for the judge to read as untrusted evidence; a failed read names nothing
+  const token = reader.launch ? await reader.launch(pool.address, contract.program).catch(() => null) : null;
   return {
     launch: pool,
+    token,
     result: {
       verified: true,
       strength: "deterministic",

@@ -31,9 +31,10 @@ export function b58encode(bytes: Uint8Array): string {
   return "1".repeat(zeros) + digits.reverse().map((d) => ALPHABET[d]).join("");
 }
 
-/** Base58 back to bytes; null for anything that is not base58. */
-export function b58decode(s: string): Uint8Array | null {
-  if (!s || s.length > 128) return null;
+/** Base58 back to bytes; null for anything that is not base58, or longer than `maxChars` (addresses and
+ *  signatures stay short; an instruction's data is read with a larger bound). */
+export function b58decode(s: string, maxChars = 128): Uint8Array | null {
+  if (!s || s.length > maxChars) return null;
   let zeros = 0;
   while (zeros < s.length && s[zeros] === "1") zeros++;
   const bytes: number[] = [];

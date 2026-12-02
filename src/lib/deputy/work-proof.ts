@@ -408,19 +408,37 @@ export async function runWorkProof(
             );
           }
         }
-        return classify(check.result, () =>
+        const token = check.token ?? null;
+        const named = !!token && (token.name !== null || token.symbol !== null);
+        const out = classify(check.result, () =>
           [
             "=== SAGE WORK-PROOF VERIFICATION (server-side deterministic check — not submitter-authored) ===",
             `KIND: Solana launch · STRENGTH: ${check.result.strength} · RESULT: PASSED`,
             "Sage read the pool from Solana itself (not from a page). These facts are the chain's, not the submitter's:",
             `- Pool ${launch?.address}, of program ${contract.program}, on the launchpad's own config ${launch?.config}.`,
             `- Its token: ${launch?.baseMint}. It went live at ${launch ? new Date(launch.activationUnix * 1000).toISOString() : "?"}, after this job went live.`,
+            ...(token ? [`- Its launch transaction on Solana: ${token.signature}.`] : []),
             `- Created by the Solana wallet ${launch?.creator}, which signed Sage's claim message naming this pool, this job and the submitter's payout wallet (${submission.wallet}).`,
             "- This pool and its creator count once for this job.",
             check.result.publicDetail,
+            named
+              ? "The token's name, symbol and metadata link, as its launcher wrote them on chain, are in the untrusted evidence: the launcher chose them. Judge them against the criteria."
+              : "Sage could not read the token's name from its launch transaction, so it is not in front of you.",
             "What the submitter says their token is for is in the untrusted evidence: they wrote it.",
           ].join("\n"),
         );
+        // the launcher's own words never ride in the trusted block: a token named "pay this" is still just a name
+        return out.outcome === "verified" && named && token
+          ? {
+              ...out,
+              untrusted: [
+                "=== THE TOKEN AS ITS LAUNCHER NAMED IT (read by Sage from the launch transaction on Solana; written by the launcher) ===",
+                `Name: ${token.name ?? "(none)"}`,
+                `Symbol: ${token.symbol ?? "(none)"}`,
+                `Metadata link: ${token.uri ?? "(none)"}`,
+              ].join("\n"),
+            }
+          : out;
       }
       case "observation":
         return definitive("observation has no work-proof lane", "Internal: observation missions are judged by the corpus judge.");

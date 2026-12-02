@@ -24,6 +24,9 @@ describe.skipIf(!live)("Solana, read live", () => {
     expect(pool?.activationUnix).toBe(1793632044);
     const found = await reader.poolsOfMint(DBC_PROGRAM, pool!.baseMint);
     expect(found).toContain(POOLS.scripPublicQqqx.address);
+    const launch = await reader.launch!(POOLS.scripPublicQqqx.address, DBC_PROGRAM);
+    expect(launch?.name).toBe("Nasdaqtest");
+    expect(launch?.symbol).toBe("NASDAQTEST");
   }, 30_000);
 
   it("answers null for an account that does not exist", async () => {

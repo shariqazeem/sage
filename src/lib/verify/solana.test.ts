@@ -3,9 +3,9 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import type { SolanaLaunchContract } from "./contract";
-import { DBC_PROGRAM, decodeDbcPool, verifySolanaLaunch, verifySolanaSignature, type SolanaReader } from "./solana";
+import { DBC_PROGRAM, decodeDbcPool, launchArgs, verifySolanaLaunch, verifySolanaSignature, type SolanaReader } from "./solana";
 import { LAUNCH_LINES, b58decode, b58encode, launchClaimMessage } from "./solana-claim";
-import { POOLS, SCRIP_CONFIGS } from "./solana.fixtures";
+import { POOLS, PUBLIC_LAUNCH, SCRIP_CONFIGS } from "./solana.fixtures";
 
 /**
  * The check behind a paid launch, against Scrip Curve's two real mainnet pools. A pool is paid for only when the
@@ -72,6 +72,23 @@ describe("decoding a real pool", () => {
   });
 });
 
+describe("reading the launcher's own name", () => {
+  it("reads name, symbol and link from Scrip's real launch instruction", () => {
+    const args = launchArgs(b58decode(PUBLIC_LAUNCH.ixData, 4096)!);
+    expect(args?.name).toBe("Nasdaqtest");
+    expect(args?.symbol).toBe("NASDAQTEST");
+    expect(args?.uri).toMatch(/^https:\/\//);
+    expect(PUBLIC_LAUNCH.accounts).toContain(PUBLIC.address);
+  });
+
+  it("refuses data that is not a launch's arguments", () => {
+    // a tag and one empty string, then nothing: cut off before the symbol
+    expect(launchArgs(new Uint8Array(12))).toBeNull();
+    expect(launchArgs(new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255]))).toBeNull();
+    expect(launchArgs(new Uint8Array(4))).toBeNull();
+  });
+});
+
 describe("a Solana wallet's signature", () => {
   it("verifies over the exact message, and nothing else", () => {
     const k = keypair();
@@ -99,6 +116,17 @@ describe("checking a launch", () => {
     expect(c.result.strength).toBe("deterministic");
     expect(c.launch?.creator).toBe(k.wallet);
     expect(c.launch?.address).toBe(PUBLIC.address);
+  });
+
+  it("carries the launcher's own name, and a failed read of it changes nothing", async () => {
+    const withName: SolanaReader = { ...reader(accounts), launch: async () => ({ signature: "sig", blockTime: live, name: "Reading Club", symbol: "READ", uri: "https://example.com/m" }) };
+    const named = await run(signed, withName);
+    expect(named.result.verified).toBe(true);
+    expect(named.token?.name).toBe("Reading Club");
+    const broken: SolanaReader = { ...reader(accounts), launch: async () => { throw new Error("rpc down"); } };
+    const unnamed = await run(signed, broken);
+    expect(unnamed.result.verified).toBe(true);
+    expect(unnamed.token).toBeNull();
   });
 
   it("finds the pool from the token's address too", async () => {

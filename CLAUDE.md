@@ -170,7 +170,11 @@
 >   configs, gone live after the job did, and its creator must sign `launchClaimMessage` (pool, payout wallet,
 >   job): a creator's address can be copied off the chain, a signature cannot. The test page's step is
 >   `SolanaLaunchClaim` (Phantom, Solflare, Backpack). One pool and one creator wallet count once per job
->   (`solana_launch_claims`, migration 0082). A pass still goes to the judge and the frozen gate.
+>   (`solana_launch_claims`, migration 0082). A pass still goes to the judge and the frozen gate. The judge also
+>   reads the token's name, symbol and link from the launch transaction (`launchArgs`), as UNTRUSTED evidence:
+>   the launcher wrote them. `solana-launch-e2e.test.ts` runs every fake through the real decision layer (held,
+>   no model asked, never past the gate); `solana-launch-judge.live.test.ts` (`LIVE_JUDGE_EVAL=1`, on the VM)
+>   asks the real judge.
 > - **An operator-written job** (`POST /api/admin/direct`, SAGE_ADMIN_SECRET): the same direct-campaign spec, owned
 >   by a named founder wallet, which funds it from its own wallet. `node scripts/scrip-launch-job.mjs <wallet>
 >   [places] [usd]` (`--dry` prints it) writes the Scrip job; its data is `scripts/scrip-launch-spec.mjs`, held
