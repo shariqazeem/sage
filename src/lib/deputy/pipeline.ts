@@ -77,6 +77,7 @@ import { judgeIdentityGate, MODEL_POLICY_VERSION } from "./model-policy";
 import { entailmentMode, entailmentInputFromBrief, runEntailmentVeto } from "./entailment";
 import { notifyFounderHeld, notifyRecipientPaid } from "@/lib/telegram/founder-notify";
 import { notifyTelegram } from "./notify";
+import { watchLaunchLinks } from "./launch-links";
 import { mainnetAutopilotEnabled } from "@/lib/env";
 import { agentLog, newCorrelationId } from "./agent-log";
 import { isEvmCampaignVault } from "@/lib/campaigns/vault-kind";
@@ -453,9 +454,12 @@ export function resolveApprovedTerminal(campaign: Campaign, submission: Submissi
   return true;
 }
 
+/** The settle strategy's seams, plus the pipeline's own: the linked-launch watch, swapped out in tests. */
+export type PipelineDeps = VaultStrategyDeps & { launchLinks?: typeof watchLaunchLinks };
+
 export async function runDeputyOnSubmission(
   submissionId: string,
-  deps: VaultStrategyDeps = {},
+  deps: PipelineDeps = {},
 ): Promise<PipelineResult> {
   const cid = newCorrelationId();
 
@@ -991,6 +995,20 @@ export async function runDeputyOnSubmission(
       return { action: "held", reason, correlationId: cid };
     }
     return { action: "skipped", reason, correlationId: cid };
+  }
+
+  // c3c. LINKED LAUNCHES (3 Dec 2026) — one place per person, read from Solana. A launch whose wallet paid, or was
+  // paid by, another launch wallet already counted on this job waits for the builder; a chain Sage cannot read
+  // holds too and is asked again next sweep, so no launch is approved unread. After every cheap check above, so
+  // the reads happen only for an answer that would otherwise be approved. HELD, never rejected (launch-links.ts).
+  const linkWatch = await (deps.launchLinks ?? watchLaunchLinks)(submission);
+  if (linkWatch.state !== "none") {
+    agentLog(cid, "launch_links", { state: linkWatch.state });
+    if (campaign.autonomy === "autopilot" && submission.status === "pending") {
+      journalHeld(campaign, submission, linkWatch.reason, cid);
+      return { action: "held", reason: linkWatch.reason, correlationId: cid };
+    }
+    return { action: "skipped", reason: linkWatch.reason, correlationId: cid };
   }
 
   // c0. PAYOUT ACTION REPLAY (Phase 4) — for an ACTION mission on a canary campaign, Sage RE-PERFORMS the exact

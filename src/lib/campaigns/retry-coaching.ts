@@ -48,7 +48,7 @@ export function urlLaneRetry(
 
   const attempt = sub.attempt ?? 1;
   const attemptsLeft = Math.max(0, MAX_ATTEMPTS - attempt);
-  const verdict = retryVerdict({ status: sub.status, attempt }, brief);
+  const verdict = retryVerdict({ status: sub.status, attempt, rejectReason: sub.rejectReason }, brief);
   const retryable = verdict.ok && attemptsLeft > 0;
 
   let why: string | null = null;

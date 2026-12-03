@@ -2,6 +2,7 @@ import "server-only";
 import { PrivyClient, type User } from "@privy-io/server-auth";
 import type { SocialAccount } from "@/lib/db/person-identities";
 import { socialAccountsOf } from "./privy-social";
+import { signInWalletOf, type PrivyUserWallets } from "./privy-wallet";
 
 /**
  * The Privy app that signs people IN (email / passkey / social + an embedded wallet). A separate
@@ -18,15 +19,12 @@ function client(): PrivyClient | null {
   return new PrivyClient(id, secret);
 }
 
-/** The Ethereum address Privy holds for this user — the embedded wallet first, any linked Ethereum wallet second. */
+/**
+ * The Ethereum address Privy holds for this user — `user.wallet` first, any linked Ethereum wallet second. The page
+ * names the same one (`signInWalletOf`), so a switch it offers is the session this trade makes.
+ */
 export function ethereumAddressOf(user: User): string | null {
-  const w = user.wallet;
-  if (w && (w.chainType === "ethereum" || !w.chainType) && /^0x[0-9a-fA-F]{40}$/.test(w.address)) return w.address;
-  for (const acct of user.linkedAccounts ?? []) {
-    const a = acct as { type?: string; chainType?: string; address?: string };
-    if (a.type === "wallet" && (a.chainType === "ethereum" || !a.chainType) && a.address && /^0x[0-9a-fA-F]{40}$/.test(a.address)) return a.address;
-  }
-  return null;
+  return signInWalletOf(user as PrivyUserWallets);
 }
 
 export type PrivyLoginResult =

@@ -630,7 +630,10 @@ export type EventKind =
   /** the roster was told about this work — recorded once per campaign, whether or not anyone was eligible. */
   | "work_announced"
   /** the builder flagged an approved answer inside the finalization window: not paid, the place reopens. */
-  | "builder_flagged";
+  | "builder_flagged"
+  /** the linked-launch watch found this answer's Solana launch wallet and another launch wallet on the job sending
+   *  each other SOL: it waits for the builder, and an approval still in its window is revoked (launch-links.ts). */
+  | "launch_linked";
 
 /**
  * An append-only log of things that actually happened. Every row is emitted at

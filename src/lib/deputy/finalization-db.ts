@@ -4,6 +4,7 @@ import { getDecisionBySubmission, getLatestSubmissionEvent, listSubmissions, lis
 import { linkedWalletsOf } from "@/lib/campaigns/wallet-links";
 import { personWallets, sameNullifierWallets } from "@/lib/identity/person";
 import { otherPeoplesWork } from "./dedup";
+import { launchLinkedReason } from "./launch-links";
 import { matured, revocationReason, windowSecondsFor } from "./finalization";
 
 export type Finalization =
@@ -23,6 +24,9 @@ export function finalizationFor(sub: Submission, visibility: "listed" | "unliste
   if (!agent || (founder && founder.createdAt >= agent.createdAt)) return { state: "release" };
   const windowSec = windowSecondsFor(visibility);
   if (!matured(agent.createdAt, windowSec, nowSec)) return { state: "waiting", finalizesAt: agent.createdAt + windowSec };
+  // a launch the linked-launch watch tied to another on this job (launch-links.ts), found since the approval
+  const linked = launchLinkedReason(sub.id);
+  if (linked) return { state: "revoke", reason: `revoked in the finalization window — ${linked}` };
   const decision = getDecisionBySubmission(sub.id);
   const reason = revocationReason({
     me: { note: sub.note, contentSha256: decision?.contentSha256 ?? null, artifactFingerprint: decision?.artifactFingerprint ?? null },

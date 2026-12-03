@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { createWalletClient, custom, type WalletClient } from "viem";
+import { signInWalletOf } from "@/lib/auth/privy-wallet";
 
 /**
  * THE WALLET AN EMAIL SIGN-IN HOLDS, made usable where the board needs a signer.
@@ -39,16 +40,23 @@ export function EmbeddedWalletBridge({ onChange }: { onChange: (w: EmbeddedWalle
       onChange(null);
       return;
     }
-    const w = wallets.find((x) => x.walletClientType === "privy") ?? wallets[0];
-    if (!w || !/^0x[0-9a-fA-F]{40}$/.test(w.address)) {
+    // THE WALLET THE SERVER SIGNS THIS PERSON IN WITH (`signInWalletOf`, one rule on both sides), never whichever
+    // connected wallet is listed first: an extension's account is not what the sign-in holds, and naming it sent
+    // a person round "Switch to 0x…" forever (3 Dec 2026). With no wallet on the user yet, the embedded one.
+    const named = signInWalletOf(user);
+    const embeddedOne = wallets.find((x) => x.walletClientType === "privy");
+    const address = (named ?? embeddedOne?.address ?? null) as `0x${string}` | null;
+    if (!address || !/^0x[0-9a-fA-F]{40}$/.test(address)) {
       onChange(null);
       return;
     }
-    const address = w.address as `0x${string}`;
+    // the connected wallet that can sign for it; until it has loaded, the card waits rather than signing with another
+    const w = wallets.find((x) => x.address.toLowerCase() === address.toLowerCase());
     onChange({
       address,
       via,
       getWalletClient: async (chainId?: number) => {
+        if (!w) return null;
         try {
           if (chainId != null) await w.switchChain(chainId).catch(() => {});
           const provider = await w.getEthereumProvider();

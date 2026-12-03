@@ -18,6 +18,7 @@ import { refreshFounderSession, useFounderSession } from "@/lib/auth/use-founder
 import { composeAccount, evidencePrompts, hasAnyAnswer, unansweredPrompts } from "@/lib/campaigns/evidence-answers";
 import { AGAIN, AGAIN_TAP, composeCoreAccount, CORE_PARTS, isCoreMission, REACHED, REACHED_TAP, type Again, type Reached } from "@/lib/core-test/shape";
 import { workerShouldPoll } from "@/lib/campaigns/live-poll";
+import { BUILDER_DECLINED_FINAL, builderDeclined } from "@/lib/campaigns/retry";
 import { buildEvidenceClaim, postEvidence, signEvmEvidenceClaim, type EvidenceInput } from "@/lib/campaigns/submit-evidence";
 import { chainConfig } from "@/lib/deputy/networks";
 import { short } from "@/lib/format";
@@ -275,8 +276,10 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
           );
           return;
         }
+        // the session IS the sign-in's wallet, and that wallet has not loaded in this browser yet: wait, never switch
+        const opening = emailDoor() && !signerIsInjected && (!embedded || signerIsEmbedded);
         setError(
-          emailDoor() && !embedded && !signerIsInjected
+          opening
             ? "Your account's wallet is still opening. Try again in a moment; if this stays, sign out and sign in again."
             : `Sign in again with ${short(address)}. That is the wallet this test would pay, and it has to be the one that signs.`,
         );
@@ -399,7 +402,9 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
             </p>
           ) : null}
           {state === "checking" && mine.autopay?.state === "held" && mine.retry ? <p>{mine.retry.coaching}</p> : null}
-          {state === "not-paid" && mine.retry && !canRevise ? <p>{mine.retry.attemptsLeft > 0 ? mine.retry.coaching : "There are no tries left on this mission."}</p> : null}
+          {state === "not-paid" && mine.retry && !canRevise ? (
+            <p>{builderDeclined(mine) ? BUILDER_DECLINED_FINAL : mine.retry.attemptsLeft > 0 ? mine.retry.coaching : "There are no tries left on this mission."}</p>
+          ) : null}
           {canRevise && !revising ? (
             <div className="sg-t-notice-actions">
               <Button variant="quiet" onClick={() => setRevising(true)}>

@@ -6,10 +6,28 @@
  * page that was thin — was final, and the coached "fix it and resubmit" the product promises
  * elsewhere was a dead end here. Same bar for both now: a refused or held (non-fraud) submission
  * may be revised in place; an approved one is with the founder; a fraud hold is final.
+ *
+ * A BUILDER'S OWN DECLINE IS FINAL (3 Dec 2026). A refusal Sage made (a page it could not read, a
+ * claim signed for another pool) is something to fix, so it may be revised. The builder's decline on
+ * the test page is not: it is their decision about this person's place. On the Scrip launch job the
+ * founder declined a farmed launch, and the same person sent a new one sixteen minutes later from the
+ * same phone. The resubmission put the answer back to "pending", where the founder believed it was
+ * declined. The builder's words carry a mark (`BUILDER_SAID`, the test page's decline and its flag
+ * both write it), and an answer that carries it is closed.
  */
 import type { Submission } from "@/lib/db/schema";
 
 export const MAX_ATTEMPTS = 3;
+
+/** The mark the builder's own decline and flag write before their words; the tester reads what follows. */
+export const BUILDER_SAID = "The builder said:";
+
+/** The builder declined this answer themselves (the test page's decline or flag), so it is closed. */
+export function builderDeclined(existing: { status: string; rejectReason?: string | null }): boolean {
+  return existing.status === "rejected" && (existing.rejectReason ?? "").trimStart().startsWith(BUILDER_SAID);
+}
+
+export const BUILDER_DECLINED_FINAL = "The builder's decision is final, so this answer can't be sent again.";
 
 export interface RetryBrief {
   recommendation?: string | null;
@@ -18,8 +36,13 @@ export interface RetryBrief {
 
 export type RetryVerdict = { ok: true } | { ok: false; error: string };
 
-export function retryVerdict(existing: Pick<Submission, "status" | "attempt">, brief: RetryBrief | null, maxAttempts = MAX_ATTEMPTS): RetryVerdict {
+export function retryVerdict(
+  existing: Pick<Submission, "status" | "attempt"> & { rejectReason?: string | null },
+  brief: RetryBrief | null,
+  maxAttempts = MAX_ATTEMPTS,
+): RetryVerdict {
   if (existing.status === "paid") return { ok: false, error: "This wallet has already been paid for this mission." };
+  if (builderDeclined(existing)) return { ok: false, error: BUILDER_DECLINED_FINAL };
   if (existing.status === "blocked" || existing.status === "settling" || existing.status === "approved") {
     return { ok: false, error: "This submission is already approved or settling — it can't be revised." };
   }

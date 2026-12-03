@@ -26,3 +26,21 @@ export function claimLaunch(input: { campaignId: string; pool: string; creator: 
     return "claimed";
   });
 }
+
+export type LaunchClaimRow = typeof solanaLaunchClaims.$inferSelect;
+
+/** Every launch the job has counted, each claimed after its chain check passed (and so signed by its creator). */
+export function listLaunchClaims(campaignId: string): LaunchClaimRow[] {
+  return db.select().from(solanaLaunchClaims).where(eq(solanaLaunchClaims.campaignId, campaignId)).all();
+}
+
+/** The launch this answer claimed, if its check passed. */
+export function launchClaimOf(campaignId: string, submissionId: string): LaunchClaimRow | null {
+  return (
+    db
+      .select()
+      .from(solanaLaunchClaims)
+      .where(and(eq(solanaLaunchClaims.campaignId, campaignId), eq(solanaLaunchClaims.submissionId, submissionId)))
+      .get() ?? null
+  );
+}
