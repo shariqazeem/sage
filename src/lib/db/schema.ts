@@ -632,8 +632,11 @@ export type EventKind =
   /** the builder flagged an approved answer inside the finalization window: not paid, the place reopens. */
   | "builder_flagged"
   /** the linked-launch watch found this answer's Solana launch wallet and another launch wallet on the job sending
-   *  each other SOL: it waits for the builder, and an approval still in its window is revoked (launch-links.ts). */
-  | "launch_linked";
+   *  each other SOL: it waits for the builder, and an approval not yet paid goes back to the builder (launch-links.ts). */
+  | "launch_linked"
+  /** this answer and another on the job were sent from one browser with different wallets: it waits for the builder,
+   *  and an approval not yet paid goes back to the builder (same-browser.ts). */
+  | "same_browser";
 
 /**
  * An append-only log of things that actually happened. Every row is emitted at
@@ -2152,6 +2155,22 @@ export const solanaLaunchClaims = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.pool] }), uniqueIndex("solana_launch_claims_creator").on(t.campaignId, t.creator)],
+);
+
+/**
+ * ONE PLACE PER PERSON, BY BROWSER (migration 0084, 3 Dec 2026): the browser each answer was sent from, as the hash of
+ * Sage's own visit cookie (`sg_v`, `visitorId`), never an IP address or a user agent. A revised answer may add a
+ * second row. Two answers on one job from one browser with different wallets wait for the builder (same-browser.ts).
+ */
+export const submissionBrowsers = sqliteTable(
+  "submission_browsers",
+  {
+    submissionId: text("submission_id").notNull(),
+    campaignId: text("campaign_id").notNull(),
+    visitor: text("visitor").notNull(),
+    at: integer("at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.submissionId, t.visitor] }), index("submission_browsers_campaign_visitor").on(t.campaignId, t.visitor)],
 );
 
 /**

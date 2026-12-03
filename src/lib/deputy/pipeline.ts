@@ -78,6 +78,7 @@ import { entailmentMode, entailmentInputFromBrief, runEntailmentVeto } from "./e
 import { notifyFounderHeld, notifyRecipientPaid } from "@/lib/telegram/founder-notify";
 import { notifyTelegram } from "./notify";
 import { watchLaunchLinks } from "./launch-links";
+import { watchSameBrowser } from "./same-browser";
 import { mainnetAutopilotEnabled } from "@/lib/env";
 import { agentLog, newCorrelationId } from "./agent-log";
 import { isEvmCampaignVault } from "@/lib/campaigns/vault-kind";
@@ -455,7 +456,7 @@ export function resolveApprovedTerminal(campaign: Campaign, submission: Submissi
 }
 
 /** The settle strategy's seams, plus the pipeline's own: the linked-launch watch, swapped out in tests. */
-export type PipelineDeps = VaultStrategyDeps & { launchLinks?: typeof watchLaunchLinks };
+export type PipelineDeps = VaultStrategyDeps & { launchLinks?: typeof watchLaunchLinks; sameBrowser?: typeof watchSameBrowser };
 
 export async function runDeputyOnSubmission(
   submissionId: string,
@@ -1009,6 +1010,19 @@ export async function runDeputyOnSubmission(
       return { action: "held", reason: linkWatch.reason, correlationId: cid };
     }
     return { action: "skipped", reason: linkWatch.reason, correlationId: cid };
+  }
+
+  // c3d. SAME BROWSER (3 Dec 2026) — one place per person, read from the browser the answer came from. An answer sent
+  // from the browser of another answer on this job that holds or held a place, with a different wallet, waits for
+  // the builder. HELD, never rejected: a shared laptop is two people (same-browser.ts).
+  const browserWatch = (deps.sameBrowser ?? watchSameBrowser)(submission);
+  if (browserWatch.state !== "none") {
+    agentLog(cid, "same_browser", { state: browserWatch.state });
+    if (campaign.autonomy === "autopilot" && submission.status === "pending") {
+      journalHeld(campaign, submission, browserWatch.reason, cid);
+      return { action: "held", reason: browserWatch.reason, correlationId: cid };
+    }
+    return { action: "skipped", reason: browserWatch.reason, correlationId: cid };
   }
 
   // c0. PAYOUT ACTION REPLAY (Phase 4) — for an ACTION mission on a canary campaign, Sage RE-PERFORMS the exact

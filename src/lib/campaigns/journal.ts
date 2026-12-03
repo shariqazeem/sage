@@ -38,6 +38,7 @@ const META: Record<EventKind, JournalMeta> = {
   work_announced: { tone: "neutral", label: "Sage told the roster" },
   builder_flagged: { tone: "blocked", label: "The builder flagged an answer" },
   launch_linked: { tone: "blocked", label: "Linked launches found" },
+  same_browser: { tone: "blocked", label: "Same browser, another wallet" },
   fee_settled: { tone: "neutral", label: "Operator fee paid" },
   fee_pending: { tone: "timelocked", label: "Operator fee pending" },
   // Public, deliberately. This journal is read by testers, and someone who has been waiting is

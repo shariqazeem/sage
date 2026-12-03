@@ -33,7 +33,8 @@ function approvalOf(sub: Submission, visibility: CampaignVisibility): { paysAt: 
   if (sub.status !== "approved") return null;
   const fin = finalizationFor(sub, visibility, Math.floor(Date.now() / 1000));
   if (fin.state === "waiting") return { paysAt: fin.finalizesAt };
-  return fin.state === "revoke" ? null : { paysAt: null };
+  // revoked, or back with the builder (tied to another answer on this job): no payment time to promise
+  return fin.state === "revoke" || fin.state === "hold" ? null : { paysAt: null };
 }
 
 /** The latest autonomous outcome for one submission (events are newest-first). */

@@ -4,6 +4,9 @@ import { isPublicWork } from "@/lib/campaigns/visibility";
 import { checkSubmitDoor } from "@/lib/campaigns/submit-door";
 import { bareHexKey } from "@/lib/campaigns/chain-address";
 import { NextResponse, after, type NextRequest } from "next/server";
+import { recordSubmissionBrowser } from "@/lib/db/submission-browsers";
+import { visitorId } from "@/lib/db/test-visits";
+import { readVisitorCookie } from "@/lib/site/visitor-cookie";
 import { getSessionAddress } from "@/lib/auth/session";
 import { getStarknetSessionAddress } from "@/lib/auth/starknet-session";
 import { runDeputyOnSubmission } from "@/lib/deputy/pipeline";
@@ -385,6 +388,17 @@ export async function POST(
     submissionId = result.submission.id;
     status = result.submission.status;
     recordEvent({ campaignId: id, submissionId, kind: "submission_received", detail: short(wallet) });
+  }
+
+  // ONE PLACE PER PERSON, BY BROWSER (3 Dec 2026): the answer keeps the hash of Sage's own visit cookie, never an IP
+  // address or a user agent, so a second wallet answering from the same browser waits for the builder.
+  const browser = readVisitorCookie(req);
+  if (browser) {
+    try {
+      recordSubmissionBrowser({ submissionId, campaignId: id, visitor: visitorId(browser), at: Math.floor(Date.now() / 1000) });
+    } catch (e) {
+      console.error("[submit] browser not recorded:", e instanceof Error ? e.message : e);
+    }
   }
 
   // Run the Deputy AFTER the response flushes — verify (decision) and, on autopilot, settle.

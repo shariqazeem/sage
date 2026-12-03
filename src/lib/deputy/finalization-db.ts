@@ -5,13 +5,16 @@ import { linkedWalletsOf } from "@/lib/campaigns/wallet-links";
 import { personWallets, sameNullifierWallets } from "@/lib/identity/person";
 import { otherPeoplesWork } from "./dedup";
 import { launchLinkedReason } from "./launch-links";
+import { sameBrowserReason } from "./same-browser";
 import { matured, revocationReason, windowSecondsFor } from "./finalization";
 
 export type Finalization =
   | { state: "release" }
   | { state: "waiting"; finalizesAt: number }
   | { state: "finalize" }
-  | { state: "revoke"; reason: string };
+  | { state: "revoke"; reason: string }
+  /** linked to another answer on this job (a launch wallet, a browser): back to the builder, who decides it */
+  | { state: "hold"; reason: string };
 
 /**
  * Where an approved submission stands. A founder's explicit release (a `submission_approved` event
@@ -22,11 +25,13 @@ export function finalizationFor(sub: Submission, visibility: "listed" | "unliste
   const agent = getLatestSubmissionEvent(sub.id, "autopay_approved");
   const founder = getLatestSubmissionEvent(sub.id, "submission_approved");
   if (!agent || (founder && founder.createdAt >= agent.createdAt)) return { state: "release" };
+  // ONE PLACE PER PERSON (3 Dec 2026): an answer tied to another on this job since the approval, by a launch wallet
+  // (launch-links.ts) or a browser (same-browser.ts), goes back to the builder at once, never revoked: one of the
+  // two may be the person's real one, and the builder decides which, if either, is paid.
+  const linked = launchLinkedReason(sub.id) ?? sameBrowserReason(sub.id);
+  if (linked) return { state: "hold", reason: linked };
   const windowSec = windowSecondsFor(visibility);
   if (!matured(agent.createdAt, windowSec, nowSec)) return { state: "waiting", finalizesAt: agent.createdAt + windowSec };
-  // a launch the linked-launch watch tied to another on this job (launch-links.ts), found since the approval
-  const linked = launchLinkedReason(sub.id);
-  if (linked) return { state: "revoke", reason: `revoked in the finalization window — ${linked}` };
   const decision = getDecisionBySubmission(sub.id);
   const reason = revocationReason({
     me: { note: sub.note, contentSha256: decision?.contentSha256 ?? null, artifactFingerprint: decision?.artifactFingerprint ?? null },

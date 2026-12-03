@@ -15,9 +15,9 @@ import { notifyTelegram } from "./notify";
  * - Runs in the payout pipeline after every cheap check and before approval, so an answer is never approved
  *   while its launch is unread: a chain that cannot be read HOLDS the answer, and the next sweep asks again
  *   (the way the pace cap holds and lets go).
- * - A link is written as a `launch_linked` event on BOTH answers. The later one is held now; the earlier one,
- *   if it is approved and inside its window, is revoked there (`finalizationFor` reads the event). One already
- *   paid stays paid, and the builder reads the link beside the new one.
+ * - A link is written as a `launch_linked` event on BOTH answers. The later one is held now; the earlier one, if it
+ *   is approved and not yet paid, goes back to the builder (`finalizationFor` reads the event), never revoked: one
+ *   of the two may be the person's real launch. One already paid stays paid, and the builder reads the link.
  * - The reason the tester can read names no wallet and no amount. The operator's chat gets the specifics once.
  * - A clean read is not asked again for 30 minutes unless another launch joins the job (`RECHECK_SEC`).
  * - Holds only. It never rejects, never pays, and the builder's release still pays a held answer.
@@ -100,7 +100,7 @@ export async function watchLaunchLinks(
     void notifyTelegram(
       `🔗 <b>Linked launches</b>\n${short(submission.wallet)} and ${other ? short(other.wallet) : "another answer"} on ${submission.campaignId}\n` +
         `Their launch wallets ${short(link.transfer.from)} → ${short(link.transfer.to)}: ${sol} SOL on ${when} (tx ${link.transfer.signature.slice(0, 10)}…)\n` +
-        "The new answer waits for you; one approved and still in its window is revoked.",
+        "The new answer waits for you; an approved one not yet paid waits for you too.",
     );
   }
   return { state: "linked", reason: LINKED_REASON };
@@ -109,6 +109,6 @@ export async function watchLaunchLinks(
 /** What the finalization window reads (synchronously): the link written on this answer, if any. */
 export function launchLinkedReason(submissionId: string): string | null {
   const e = getLatestSubmissionEvent(submissionId, "launch_linked");
-  if (!e) return null;
+  if (!e || e.kind !== "launch_linked") return null;
   return /a later launch/.test(decodeDetail(e.detail).text ?? "") ? LINKED_EARLIER_REASON : LINKED_REASON;
 }

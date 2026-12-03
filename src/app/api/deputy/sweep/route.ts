@@ -98,7 +98,7 @@ async function runSweep() {
     nudges: { nudged: 0 },
     consolidation: { scanned: 0, linked: 0 },
     consolidationEvm: { scanned: 0, linked: 0 },
-    finalization: { waiting: 0, finalized: 0, revoked: 0, returned: 0 },
+    finalization: { waiting: 0, finalized: 0, revoked: 0, returned: 0, held: 0 },
     /** the standing mandate's own turn: what the agent proposed, committed, launched and reclaimed. */
     operator: { founders: 0, reclaimed: 0, reclaimedBase: 0, launched: 0, committed: 0, proposed: 0, held: [] as string[] },
     /** new work the roster was told about, and how many people were reached. */
@@ -231,6 +231,16 @@ async function runSweep() {
     // founder's explicit release carries no window. See src/lib/deputy/finalization.ts.
     const fin = finalizationFor(sub, campaign.visibility, nowSeconds());
     if (fin.state === "waiting") { summary.finalization.waiting += 1; continue; }
+    if (fin.state === "hold") {
+      // tied to another answer on this job: back to the builder, never paid on the agent's approval alone. The
+      // pipeline holds it from the next tick (it reads the same link), and the builder pays or declines it.
+      if (casSubmissionStatus(sub.id, "approved", "pending")) {
+        journalHeld(campaign, sub, fin.reason);
+        void notifyTelegram(`✋ <b>Back to you</b>\n${campaign.title}\n${short(sub.wallet)}\n${fin.reason}`);
+        summary.finalization.held += 1;
+      }
+      continue;
+    }
     if (fin.state === "revoke") {
       if (casSubmissionStatus(sub.id, "approved", "rejected")) {
         updateSubmission(sub.id, { rejectReason: fin.reason });

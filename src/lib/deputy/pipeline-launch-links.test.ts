@@ -19,6 +19,7 @@ import { getSubmission } from "@/lib/db/campaigns";
 import { V2_OPERATOR, makeFakeAdapter, payBrief, seedV2Campaign } from "@/lib/campaigns/campaign-v2.fixture";
 import type { DecisionBrief } from "./brain-core";
 import { LINKED_REASON, UNREAD_REASON, type LaunchLinkWatch } from "./launch-links";
+import { SAME_BROWSER_REASON } from "./same-browser";
 
 // the identity suite's own setup: an approved judge identity, evidence that loads, and a brief that says pay
 const payDecisionBrief: DecisionBrief = {
@@ -78,5 +79,22 @@ describe("the pipeline holds a linked or unread launch before any payout", () =>
     const { calls, result } = run({ state: "none" });
     expect((await result).action).toBe("settled");
     expect(calls.requestPayout).toBe(1);
+  });
+});
+
+describe("the pipeline holds a second wallet from the same browser before any payout", () => {
+  it("held with the reason, after a clean launch read, and nothing is requested from the vault", async () => {
+    const f = seedV2Campaign();
+    const calls = { requestPayout: 0 };
+    const sameBrowser = vi.fn(() => ({ state: "linked" as const, reason: SAME_BROWSER_REASON }));
+    const r = await runDeputyOnSubmission(f.submission.id, {
+      campaignAdapter: makeFakeAdapter(f, { calls }),
+      operatorAddress: () => V2_OPERATOR,
+      launchLinks: async () => ({ state: "none" }),
+      sameBrowser,
+    });
+    expect(sameBrowser).toHaveBeenCalledTimes(1);
+    expect(r).toMatchObject({ action: "held", reason: SAME_BROWSER_REASON });
+    expect(calls.requestPayout).toBe(0);
   });
 });

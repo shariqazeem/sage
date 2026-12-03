@@ -65,6 +65,9 @@ export function flagAnswer(input: { submissionId: string; by: string | null; rea
   }
   const fin = finalizationFor(sub, campaign.visibility, now);
   if (fin.state === "release") return { ok: false, status: 409, error: "You released this one yourself, so it settles as you decided." };
+  if (fin.state === "hold") {
+    return { ok: false, status: 409, error: "Sage is holding this one for you: it shares a launch wallet or a browser with another answer on this test. Pay or decline it with the answers waiting for you." };
+  }
   if (fin.state !== "waiting") return { ok: false, status: 409, error: "The 30 minutes have passed, so it settles as Sage decided." };
   const allowed = flagsAllowed(placesOf(campaign.id, campaign.maxRecipients));
   if (flagsSoFar(campaign.id) >= allowed) {
