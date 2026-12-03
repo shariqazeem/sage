@@ -37,13 +37,15 @@ export function barPlace(p: string): "/" | "/earn" | null {
 }
 
 /**
- * Does this page wear the bar? Every page does, except the three that are deliberately bare:
+ * Does this page wear the bar? Every page does, except the four that are deliberately bare:
  *  - /proof/<tx> is a RECEIPT, the most-shared thing Sage makes, usually opened by someone who has
  *    never heard of Sage. It is a document and wears no chrome;
- *  - /start and /join/<code> are focused first runs, with nothing yet to navigate.
+ *  - /start and /join/<code> are focused first runs, with nothing yet to navigate;
+ *  - /sign/<token> is opened inside a phone wallet's own app for one signature, by someone signed in
+ *    to Sage in another browser (a bar there would offer a sign-in that is the wrong one).
  */
 export function hasTopBar(p: string): boolean {
-  return !(/^\/proof\//.test(p) || /^\/start(\/|$)/.test(p) || /^\/join\//.test(p));
+  return !(/^\/proof\//.test(p) || /^\/start(\/|$)/.test(p) || /^\/join\//.test(p) || /^\/sign\//.test(p));
 }
 
 /**

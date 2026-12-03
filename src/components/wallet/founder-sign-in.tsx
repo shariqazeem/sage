@@ -6,6 +6,7 @@ import { EmailSignIn } from "@/components/auth/email-sign-in";
 import { LOGIN_WITH_X } from "@/components/auth/privy-provider";
 import { useSiwe } from "@/lib/auth/use-siwe";
 import { short } from "@/lib/format";
+import { inAppBrowser } from "@/lib/wallet/solana-wallets";
 import { WalletConnect, type WalletOption } from "./wallet-connect";
 
 /** Whether the email door exists on this deployment (its Privy app id is public, and inlined at build). */
@@ -72,10 +73,42 @@ export function FounderSignIn({
   return <AnySignIn explainer={explainer} onSignedIn={onSignedIn} intent={intent} email={email} />;
 }
 
-/** Google, and X once it is switched on: the accounts that keep one person to one place. */
+/**
+ * Google, and X once it is switched on: the accounts that keep one person to one place.
+ *
+ * Google refuses to sign anyone in inside an app's own browser (a wallet's, X's), and on 3 Dec 2026 a launcher sat
+ * on the Scrip test for an hour in his wallet's browser without getting past this sheet. So inside one, the sheet
+ * says so first and hands over the page's link for the phone's own browser; the launch is then signed in the
+ * wallet's app through the test page's link (`SolanaLaunchClaim`).
+ */
 function SocialSignIn({ onSignedIn }: { onSignedIn?: () => void }) {
+  const [inApp, setInApp] = useState<"wallet" | "app" | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setInApp(inAppBrowser()), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      /* the address bar still has it */
+    }
+  };
   return (
     <>
+      {inApp ? (
+        <div className="es-inapp" role="note">
+          <p>
+            {inApp === "wallet" ? "You're in your wallet's browser" : "You're in an app's browser"}, and Google doesn&apos;t sign anyone in here. Open this
+            page in Safari or Chrome to sign in{inApp === "wallet" ? ". You'll still sign for your launch in your wallet's app" : ""}.
+          </p>
+          <button type="button" className="sage-btn es-btn" onClick={() => void copy()}>
+            {copied ? "Copied. Paste it into Safari or Chrome" : "Copy this page's link"}
+          </button>
+        </div>
+      ) : null}
       {LOGIN_WITH_X && <EmailSignIn onSignedIn={() => onSignedIn?.()} label="Continue with X" methods={["twitter"]} icon={false} />}
       <EmailSignIn onSignedIn={() => onSignedIn?.()} label="Continue with Google" methods={["google"]} icon={false} />
     </>

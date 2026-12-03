@@ -469,6 +469,8 @@ describe("the whole path at zero credit: paste, plan, approve, pay, answers, hol
     const waiting = liveView(getCampaign(w.campaignId)!, FOUNDER);
     expect(waiting.owner!.held).toBe(2);
     expect(waiting.tickets.every((t) => t.state === "checking")).toBe(true);
+    // one count: the mission's card takes a place whose answer is being checked, as the page's count does
+    expect(waiting.missions[0]!.remainingSlots).toBe(waiting.places.left);
 
     // THE BUILDER RELEASES one: the vault pays the mission's exact reward, with the same settle path as ever
     const released = await onFakeClock(() => releaseSubmission(w.campaignId, own, { settle: (c, s) => settleByRail(c, s, deps) }));
@@ -494,6 +496,7 @@ describe("the whole path at zero credit: paste, plan, approve, pay, answers, hol
     expect(after.owner!.users!.engine).toBe("plain");
     expect(after.owner!.users!.productUrl).toBe(DROPS);
     expect(after.tickets.find((t) => t.key === own)!.state).toBe("paid");
+    expect(after.missions[0]!.remainingSlots).toBe(after.places.left);
 
     // and through all of it no model said a word
     if (mode === "no_model_configured") expect(out.zoo.calls).toHaveLength(0);

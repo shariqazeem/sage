@@ -21,8 +21,13 @@ async function load() {
   return (await import("./founder-sign-in")).FounderSignIn;
 }
 
+const realUA = navigator.userAgent;
+const asPhone = (ua: string) => Object.defineProperty(window.navigator, "userAgent", { value: ua, configurable: true });
+
 afterEach(() => {
   vi.unstubAllEnvs();
+  asPhone(realUA);
+  delete (window as unknown as Record<string, unknown>).phantom;
 });
 
 describe("the sign-in doors", () => {
@@ -39,5 +44,24 @@ describe("the sign-in doors", () => {
     render(<FounderSignIn />);
     expect(screen.getByRole("button", { name: "Continue with email" })).toBeTruthy();
     expect(screen.getByText(/or use MetaMask/)).toBeTruthy();
+  });
+
+  it("inside a wallet's own browser on a phone, says Google won't sign in there and hands over the page's link", async () => {
+    asPhone("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
+    (window as unknown as Record<string, unknown>).phantom = { solana: {} };
+    const FounderSignIn = await load();
+    render(<FounderSignIn social />);
+    expect(await screen.findByText(/You're in your wallet's browser, and Google doesn't sign anyone in here/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy this page's link" })).toBeTruthy();
+    // Google stays on offer: the note is advice, never a wall
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+  });
+
+  it("says nothing of the kind in a phone's own browser", async () => {
+    asPhone("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1");
+    const FounderSignIn = await load();
+    render(<FounderSignIn social />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/Google doesn't sign anyone in here/)).toBeNull();
   });
 });

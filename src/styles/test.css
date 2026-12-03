@@ -1123,3 +1123,91 @@ a.sg-t-step-state:hover {
   font-family: var(--font-sans);
   letter-spacing: -0.005em;
 }
+
+/* ── the launch claim: sign here, or in the wallet's own app (3 Dec 2026) ─────── */
+.sg-t-sign-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sg-t-handoff {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+.sg-t-handoff > p {
+  margin: 0;
+}
+.sg-t-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── /sign/<token>: one signature, inside a wallet's own app ─────────────────── */
+.sg-sign {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 40px 16px;
+  background: var(--bg);
+}
+.sg-sign-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.sg-sign-title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.05;
+}
+.sg-sign-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.sg-sign-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.sg-sign-facts dt {
+  color: var(--ink-faint);
+}
+.sg-sign-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sg-sign-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sg-sign-message summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.sg-sign-message pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: var(--copy);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

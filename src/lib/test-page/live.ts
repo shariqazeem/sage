@@ -250,6 +250,11 @@ export function liveView(campaign: Campaign, viewer: string | null): LiveView {
   const paid = e.paidCompletions;
   const checking = subs.filter((s) => IN_FLIGHT.has(s.status)).length;
   const left = Math.max(0, total - paid - checking);
+  // ONE COUNT (3 Dec 2026): the mission's card said "4 of 5 left" under a page that said "2 of 5 left", because the
+  // economics count only paid places. A place whose answer is being checked is taken here as it is above.
+  const checkingIn = new Map<string, number>();
+  for (const s of subs) if (IN_FLIGHT.has(s.status) && s.missionIdHash) checkingIn.set(s.missionIdHash, (checkingIn.get(s.missionIdHash) ?? 0) + 1);
+  const missions = e.missions.map((m) => ({ ...m, remainingSlots: Math.max(0, m.remainingSlots - (checkingIn.get(m.missionIdHash) ?? 0)) }));
   const phase: LiveView["phase"] = campaign.status !== "live" || (total > 0 && paid >= total) ? "done" : "live";
   const { settledBase } = summarizeSettled(events);
 
@@ -324,7 +329,7 @@ export function liveView(campaign: Campaign, viewer: string | null): LiveView {
     rail: campaign.settlementRail === "starknet" ? "starknet" : "evm",
     autopays: campaignAutopays(campaign, e.missions, e.isTestnet),
     inviteOnly: !isPublicWork(campaign),
-    missions: e.missions,
+    missions,
     places: { total, paid, checking, left },
     tickets,
     money: { fundedBase: e.totalFundedBase, paidBase: settledBase, unspentBase: Math.max(0, e.totalFundedBase - settledBase) },

@@ -34,7 +34,7 @@ describe("the one top bar", () => {
 
   it("a receipt is a DOCUMENT and wears no chrome; the first run and an invite are focused", () => {
     // /proof/<tx> is the most-shared thing Sage produces, usually opened by someone who has never heard of it.
-    for (const p of ["/proof/0x123", "/start", "/join/ws_inv_abc"]) expect(hasTopBar(p), p).toBe(false);
+    for (const p of ["/proof/0x123", "/start", "/join/ws_inv_abc", "/sign/abcdefghijklmnopqrstuvwxyz"]) expect(hasTopBar(p), p).toBe(false);
   });
 
   it("marks the place a page belongs to", () => {

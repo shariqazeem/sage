@@ -466,7 +466,7 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
               </div>
             )}
             {launch ? (
-              <SolanaLaunchClaim id={`l-${mission.missionKey}`} payee={address ?? null} testId={view.id} disabled={busy} onChange={setLaunchClaim} />
+              <SolanaLaunchClaim id={`l-${mission.missionKey}`} payee={address ?? null} testId={view.id} missionIdHash={mission.missionIdHash} disabled={busy} onChange={setLaunchClaim} />
             ) : (
               <div className="sg-t-q">
                 <label htmlFor={`l-${mission.missionKey}`}>{needsLink ? "The link that shows it" : "A link, if you have one"}</label>

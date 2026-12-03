@@ -2150,3 +2150,29 @@ export const solanaLaunchClaims = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.pool] }), uniqueIndex("solana_launch_claims_creator").on(t.campaignId, t.creator)],
 );
+
+/**
+ * A LAUNCH SIGNED IN THE WALLET'S OWN APP (migration 0083, 3 Dec 2026): the short-lived link a phone needs because
+ * Google signs a person in only in their normal browser and a Solana wallet signs only in its own app
+ * (`db/solana-sign-handoffs.ts`). `key` is the sha256 of the link's token, never the token.
+ */
+export const solanaSignHandoffs = sqliteTable(
+  "solana_sign_handoffs",
+  {
+    key: text("key").primaryKey(),
+    campaignId: text("campaign_id").notNull(),
+    missionIdHash: text("mission_id_hash").notNull(),
+    /** the wallet Sage pays (the session that made the link), lowercase as the message writes it */
+    payee: text("payee").notNull(),
+    pool: text("pool").notNull(),
+    /** the Solana wallet that signed, once one has */
+    wallet: text("wallet"),
+    signature: text("signature"),
+    /** signatures sent to this link, good or bad: a link takes only so many */
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: integer("created_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    signedAt: integer("signed_at"),
+  },
+  (t) => [index("solana_sign_handoffs_payee").on(t.campaignId, t.payee)],
+);

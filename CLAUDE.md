@@ -178,6 +178,17 @@
 >   the launcher wrote them. `solana-launch-e2e.test.ts` runs every fake through the real decision layer (held,
 >   no model asked, never past the gate); `solana-launch-judge.live.test.ts` (`LIVE_JUDGE_EVAL=1`, on the VM)
 >   asks the real judge.
+> - **On a phone (3 Dec):** Google signs a person in only in their normal browser, and a Solana wallet signs only
+>   in its own app. A launcher sat on the test for an hour inside his wallet's browser and never got past the
+>   sign-in. So the claim step makes a 30-minute link (`POST /api/t/<id>/launch-sign` → `/sign/<token>`, a bare
+>   page; `db/solana-sign-handoffs.ts`, migration 0083, stored only as the token's hash).
+>   - The wallet's app opens it ("Open in Phantom/Solflare" deeplinks, or the copied link) and signs the same
+>     `launchClaimMessage`.
+>   - The server checks the signature, and, when Solana answers, that the signing account created the pool, before
+>     keeping it. Only the payee's own session collects it; the answer is then checked like any other.
+>   - Wallets are found by injected provider first, then by the Wallet Standard (`src/lib/wallet/solana-wallets.ts`).
+>   - Inside an app's own browser, the Google-only sign-in says Google won't open there and hands over the page's
+>     link (`inAppBrowser`).
 > - **An operator-written job** (`POST /api/admin/direct`, SAGE_ADMIN_SECRET): the same direct-campaign spec, owned
 >   by a named founder wallet, which funds it from its own wallet. `node scripts/scrip-launch-job.mjs <wallet>
 >   [places] [usd]` (`--dry` prints it) writes the Scrip job; its data is `scripts/scrip-launch-spec.mjs`, held
