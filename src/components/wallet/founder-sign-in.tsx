@@ -53,6 +53,7 @@ export function FounderSignIn({
   onSignedIn,
   intent = "signin",
   email = true,
+  social = false,
 }: {
   explainer?: React.ReactNode;
   onSignedIn?: () => void;
@@ -60,6 +61,37 @@ export function FounderSignIn({
   intent?: "signin" | "bind";
   /** Offer the email door above the wallet (default). False on a page that draws its own. */
   email?: boolean;
+  /**
+   * Only the doors that pass the tester door (`IDENTITY_DOOR=social`): Google, and X once it is on. A test that
+   * gives one place per person refuses an email code or a wallet alone at the place, so offering them there
+   * sent 4 of the first 7 people who signed in on the Scrip test into a door that said no (3 Dec 2026).
+   */
+  social?: boolean;
+}) {
+  if (social && EMAIL_DOOR && intent === "signin") return <SocialSignIn onSignedIn={onSignedIn} />;
+  return <AnySignIn explainer={explainer} onSignedIn={onSignedIn} intent={intent} email={email} />;
+}
+
+/** Google, and X once it is switched on: the accounts that keep one person to one place. */
+function SocialSignIn({ onSignedIn }: { onSignedIn?: () => void }) {
+  return (
+    <>
+      {LOGIN_WITH_X && <EmailSignIn onSignedIn={() => onSignedIn?.()} label="Continue with X" methods={["twitter"]} icon={false} />}
+      <EmailSignIn onSignedIn={() => onSignedIn?.()} label="Continue with Google" methods={["google"]} icon={false} />
+    </>
+  );
+}
+
+function AnySignIn({
+  explainer,
+  onSignedIn,
+  intent,
+  email,
+}: {
+  explainer?: React.ReactNode;
+  onSignedIn?: () => void;
+  intent: "signin" | "bind";
+  email: boolean;
 }) {
   const evm = useSiwe();
 

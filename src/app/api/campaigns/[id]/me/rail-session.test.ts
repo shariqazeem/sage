@@ -37,6 +37,8 @@ vi.mock("@/lib/deputy/reason-copy", () => ({
 vi.mock("@/lib/campaigns/slot-reservation", () => ({ RETRY_RESERVATION_MINUTES: 30 }));
 vi.mock("@/lib/campaigns/journal", () => ({ decodeDetail: (d: string) => d }));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://sagepays.xyz" }));
+let finalization: { state: string; finalizesAt?: number; reason?: string } = { state: "release" };
+vi.mock("@/lib/deputy/finalization-db", () => ({ finalizationFor: () => finalization }));
 
 import { GET } from "./route";
 
@@ -144,5 +146,42 @@ describe("handing over a private payout", () => {
     const json = (await (await call()).json()) as { authed: boolean; submission: unknown };
     expect(json).toEqual({ authed: false, submission: null });
     expect(getWalletSubmission).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * PASSED, AND WHEN IT PAYS. An approved answer on open work waits out the finalization window before it is
+ * paid; its tester is told it passed and about when, never "checking" for half an hour. A matured answer the
+ * watch would revoke says nothing: the sweep decides it within minutes.
+ */
+describe("telling a tester their answer passed", () => {
+  const approved = { id: "s2", status: "approved", payoutTx: null, evidenceUrl: null, claimSecret: null, claimCommitment: null, attempt: 1 };
+
+  it("names when the window ends while it is waiting", async () => {
+    getSessionAddress.mockResolvedValue(EVM);
+    getWalletSubmission.mockReturnValue(approved);
+    finalization = { state: "waiting", finalizesAt: 1_796_256_078 };
+    const json = (await (await call()).json()) as { submission: { approval: unknown } };
+    expect(json.submission.approval).toEqual({ paysAt: 1_796_256_078 });
+  });
+
+  it("says it passed with no time once the window is over or a founder released it", async () => {
+    getSessionAddress.mockResolvedValue(EVM);
+    getWalletSubmission.mockReturnValue(approved);
+    for (const state of ["finalize", "release"] as const) {
+      finalization = { state };
+      const json = (await (await call()).json()) as { submission: { approval: unknown } };
+      expect(json.submission.approval).toEqual({ paysAt: null });
+    }
+  });
+
+  it("says nothing when the watch would revoke it, and nothing on any other status", async () => {
+    getSessionAddress.mockResolvedValue(EVM);
+    getWalletSubmission.mockReturnValue(approved);
+    finalization = { state: "revoke", reason: "near-duplicate" };
+    expect(((await (await call()).json()) as { submission: { approval: unknown } }).submission.approval).toBeNull();
+    getWalletSubmission.mockReturnValue({ ...approved, status: "pending" });
+    finalization = { state: "waiting", finalizesAt: 1 };
+    expect(((await (await call()).json()) as { submission: { approval: unknown } }).submission.approval).toBeNull();
   });
 });

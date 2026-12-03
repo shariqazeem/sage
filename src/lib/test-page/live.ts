@@ -22,6 +22,7 @@ import { findingsView, notPaidReason, openRetestOf, type FindingsView } from "@/
 import { kindOfMap, sageReadsOnly, testerCautions } from "@/lib/launch/product-kind";
 import { isHeldForReview } from "@/lib/campaigns/visibility";
 import { safetyView } from "@/lib/safety";
+import { socialDoorAsk } from "@/lib/identity/social-door";
 import { firstLookView, type FirstLookView } from "./first-look";
 import type { ActivityItem } from "./activity";
 import type { SourceRow, TestFunnel } from "./funnel";
@@ -157,6 +158,11 @@ export interface LiveView {
    * builder's sentence for the owner and the tester's for everyone else. Null on every other test.
    */
   withoutModel: { line: string } | null;
+  /**
+   * THE TESTER DOOR asks for a Google (or X) sign-in here (`socialDoorAsk`), so the page offers only those: an
+   * email code or a wallet alone would be refused at the place, after the person had already signed in.
+   */
+  socialSignIn: boolean;
   /** the findings, when this visitor may read them */
   findings: Omit<FindingsView, "rebuilding"> | null;
   owner: LiveOwner | null;
@@ -328,6 +334,7 @@ export function liveView(campaign: Campaign, viewer: string | null): LiveView {
     sageReads: lookJob ? sageReadsOnly((lookJob.result as { map?: { productKind?: unknown } } | null)?.map ?? null, lookJob.productUrl) : null,
     firstLook: lookJob && (owner || (phase === "done" && !reopened && sharing.findingsPublic && !lookJob.testAccountSealed)) ? firstLookView(lookJob) : null,
     withoutModel: builderChecks ? { line: owner ? NO_MODEL_BUILDER_LINE : NO_MODEL_TESTER_LINE } : null,
+    socialSignIn: socialDoorAsk(campaign) === "social",
     findings,
     owner: ownerView,
     shareUrl: testUrl(campaign.id),

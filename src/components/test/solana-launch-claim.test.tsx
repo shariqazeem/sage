@@ -61,6 +61,23 @@ describe("proving a launch is yours", () => {
     expect(new TextDecoder().decode((signMessage.mock.calls[0] as unknown as [Uint8Array])[0])).toBe(launchClaimMessage(POOL, PAYEE, "job-1"));
   });
 
+  it("drops the signature when the person signs in with another account, because it names the old payee", async () => {
+    phantom();
+    const onChange = vi.fn();
+    const lower = "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd";
+    const { rerender } = render(<SolanaLaunchClaim id="l" payee={lower} testId="job-1" onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText("Your launch"), { target: { value: POOL } });
+    fireEvent.click(screen.getByRole("button", { name: /Sign with your Solana wallet/ }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ pool: POOL, wallet: CREATOR, signature: b58encode(SIG) }));
+    // the same wallet in another case is the same payee
+    rerender(<SolanaLaunchClaim id="l" payee={`0x${lower.slice(2).toUpperCase()}`} testId="job-1" onChange={onChange} />);
+    expect(onChange).toHaveBeenLastCalledWith({ pool: POOL, wallet: CREATOR, signature: b58encode(SIG) });
+    rerender(<SolanaLaunchClaim id="l" payee="0x2222222222222222222222222222222222222222" testId="job-1" onChange={onChange} />);
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+    expect(screen.getByRole("alert").textContent).toMatch(/sign again/);
+    expect(screen.getByRole("button", { name: /Sign with your Solana wallet/ })).toBeTruthy();
+  });
+
   it("won't sign something that is not a Solana address", () => {
     phantom();
     render(<SolanaLaunchClaim id="l" payee={PAYEE} testId="job-1" onChange={vi.fn()} />);

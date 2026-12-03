@@ -17,9 +17,24 @@ import { observationCoaching, observationCriteriaCoaching } from "@/lib/deputy/r
 import { RETRY_RESERVATION_MINUTES } from "@/lib/campaigns/slot-reservation";
 import { autopayForSubmission } from "@/lib/campaigns/own-autopay";
 import { urlLaneRetry } from "@/lib/campaigns/retry-coaching";
+import { finalizationFor } from "@/lib/deputy/finalization-db";
+import type { CampaignVisibility, Submission } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * PASSED, AND WHEN IT PAYS (3 Dec 2026). An approved answer waits only for the open window's watch
+ * (finalization.ts), so its tester is told it passed and about when the money goes, instead of reading
+ * "checking" for half an hour. `paysAt` null: the window is over (or a founder released it) and the sweep
+ * pays it next. A matured answer the watch would revoke says nothing here: the sweep decides it in minutes.
+ */
+function approvalOf(sub: Submission, visibility: CampaignVisibility): { paysAt: number | null } | null {
+  if (sub.status !== "approved") return null;
+  const fin = finalizationFor(sub, visibility, Math.floor(Date.now() / 1000));
+  if (fin.state === "waiting") return { paysAt: fin.finalizesAt };
+  return fin.state === "revoke" ? null : { paysAt: null };
+}
 
 /** The latest autonomous outcome for one submission (events are newest-first). */
 export async function GET(
@@ -121,6 +136,7 @@ export async function GET(
       observation,
       retry,
       autopay,
+      approval: approvalOf(sub, campaign.visibility),
       /**
        * THE CLAIM LINK, AND ONLY TO ITS OWNER.
        *

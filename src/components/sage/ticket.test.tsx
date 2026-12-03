@@ -17,3 +17,15 @@ describe("the tester ticket, on a test the builder checks", () => {
     expect(screen.getByText("Sage is checking the answer")).toBeTruthy();
   });
 });
+
+describe("the tester ticket, once the answer passed", () => {
+  it("says it passed while the payment waits out the safety window", () => {
+    render(<Ticket handle="Your answer" words state="checking" amount="$10.00" passed />);
+    expect(screen.getByText("Passed. The payment is on its way")).toBeTruthy();
+    expect(screen.queryByText("Sage is checking the answer")).toBeNull();
+  });
+  it("says nothing of the kind on a paid or refused ticket", () => {
+    render(<Ticket handle="Your answer" words state="paid" amount="$10.00" passed />);
+    expect(screen.getByText("Checked and paid")).toBeTruthy();
+  });
+});

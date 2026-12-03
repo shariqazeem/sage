@@ -5,6 +5,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { getAddress } from "viem";
 import { ArrowUpRight, Loader2 } from "lucide-react";
 
+import { LOGIN_WITH_X } from "@/components/auth/privy-provider";
 import { EmbeddedWalletBridge, type EmbeddedWallet } from "@/components/campaigns/embedded-wallet-bridge";
 import { MissionVerify } from "@/components/live/mission-verify";
 import { WorkAlerts } from "@/components/live/work-alerts";
@@ -26,6 +27,8 @@ import { useWallet } from "@/lib/wallet/use-wallet";
 
 const emailDoor = (): boolean => !!process.env.NEXT_PUBLIC_PRIVY_LOGIN_APP_ID?.trim();
 const usd = (base: number): string => `$${(base / 1_000_000).toFixed(2)}`;
+/** The accounts the tester door accepts, as a person reads them: X only once it is switched on. */
+const SOCIAL = LOGIN_WITH_X ? "Google or X" : "Google";
 
 /** What the server says about the signed-in person's own answer (GET /api/campaigns/<id>/me). */
 interface Mine {
@@ -37,6 +40,15 @@ interface Mine {
   observation: unknown;
   retry: { attempt: number; maxAttempts: number; attemptsLeft: number; retryable: boolean; coaching: string } | null;
   autopay: { state: "settled" | "held"; reason: string | null } | null;
+  /** the answer passed; `paysAt` (seconds) is when the short safety window ends, null once it has */
+  approval?: { paysAt: number | null } | null;
+}
+
+/** An approved answer, told as it is: it passed, and about when the money goes. */
+function passedLine(paysAt: number | null, each: string): string {
+  if (!paysAt || paysAt * 1000 <= Date.now()) return `Your answer passed. Sage is sending your ${each} now. This page updates by itself.`;
+  const at = new Date(paysAt * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `Your answer passed. Sage pays you ${each} at about ${at}, after a short safety check. This page updates by itself; you can leave and come back.`;
 }
 
 function ticketState(m: Mine): TicketState {
@@ -315,6 +327,7 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
               words
               state={state}
               byBuilder={!!view.withoutModel}
+              passed={!!mine.approval}
               amount={each}
               land={land}
               href={state === "paid" && mine.payoutTx ? `/proof/${mine.payoutTx}` : undefined}
@@ -322,10 +335,14 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
               meta={state === "paid" ? `Paid to ${address ? short(address) : "your wallet"} on ${view.network}` : state === "checking" && mine.autopay?.state === "held" ? "Held for a second look" : undefined}
             />
           </div>
-          {state === "answered" || (state === "checking" && mine.autopay?.state !== "held") ? (
+          {state === "checking" && mine.approval ? (
+            <p role="status">{passedLine(mine.approval.paysAt, each)}</p>
+          ) : state === "answered" || (state === "checking" && mine.autopay?.state !== "held") ? (
             <p role="status">
               {view.withoutModel
                 ? `${view.withoutModel.line} This page updates by itself; you can leave and come back.`
+                : launch
+                ? "Sage is checking your launch on Solana. This page updates by itself; you can leave and come back."
                 : "Sage is checking your answer against what it saw when it tried the product itself. This page updates by itself; you can leave and come back."}
             </p>
           ) : null}
@@ -360,7 +377,7 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
             onClick={() => {
               if (signedIn && !needsSocial) setStarted(true);
               else {
-                setWhy(needsSocial ? "Sign in with Google or X to take a place in this test. It keeps one person to one place." : null);
+                setWhy(needsSocial ? `Sign in with ${SOCIAL} to take a place in this test. It keeps one person to one place.` : null);
                 setAsk(true);
               }
             }}
@@ -369,9 +386,11 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
           </Button>
           <p className="sg-small">
             {signedIn && needsSocial
-              ? "This test gives one place per person, so it asks for a Google or X sign-in first."
+              ? `This test gives one place per person, so it asks for a ${SOCIAL} sign-in first.`
               : signedIn
               ? `You'll be paid to ${short(address!)} on ${view.network} once Sage has checked your answer.`
+              : view.socialSignIn
+              ? `You sign in with ${SOCIAL} first. It keeps one place per person, and Sage pays the wallet your sign-in holds. Then you try the product and answer here.`
               : "You sign in first, so Sage knows where to pay you. Then you try the product and answer here."}
           </p>
         </div>
@@ -473,7 +492,13 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
 
       <SignInSheet
         open={ask}
-        why={why ?? "Sign in so Sage knows where to pay you. The wallet you sign in with is the one that gets paid."}
+        social={view.socialSignIn}
+        why={
+          why ??
+          (view.socialSignIn
+            ? `Sign in with ${SOCIAL}. This test gives one place per person, and Sage pays the wallet your sign-in holds.`
+            : "Sign in so Sage knows where to pay you. The wallet you sign in with is the one that gets paid.")
+        }
         onClose={() => setAsk(false)}
         onSignedIn={() => {
           setAsk(false);

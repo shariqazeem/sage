@@ -158,9 +158,12 @@
 > (testing is how Sage checks a use was real). **The Stop stays:** a second /flagship run chose "Seat taken"
 > (chairs, `~/projects/sage-launch/design/v2/`) and the founder declined it the same day ("i dont like seats taken
 > one, lets just keep current one and focus on product itself"), so §5 stands. **No World ID:** prod runs
-> `IDENTITY_SOCIAL_CEILING_USD=100`, so no place up to $100 asks for it (the founder: "do something else rather than
-> world id"); a person takes a place with a Google or X sign-in, one place per account. The plan is
-> `docs/relaunch/2026-12-02-real-people.md` (internal).
+> `IDENTITY_SOCIAL_CEILING_USD=100` and, since 3 Dec, `IDENTITY_OPEN_CEILING_USD=100`, so no place up to $100 asks for
+> it (the founder: "do something else rather than world id"). Both, because the reward-tier rule (`IDENTITY_TIERS=1`)
+> asks anyone without a record for World ID above its OWN ceiling: left at $5, it made both of the Scrip run's first
+> launchers verify. A person takes a place with a Google or X sign-in, one place per account, and on such a test the
+> sign-in offers only those (`LiveView.socialSignIn`): an email code or MetaMask alone is refused at the place. The
+> plan is `docs/relaunch/2026-12-02-real-people.md` (internal).
 > - **The first real-money run is the founder's own Solana launchpad, Scrip Curve** (scrip.work; repo `webgold`):
 >   people are paid to launch a real token there (5+ launches unlock a hackathon prize). Tell the prize's sponsor
 >   it is a paid launch campaign; never pay for buys or volume; never launch from our own wallets.

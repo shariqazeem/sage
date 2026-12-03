@@ -70,6 +70,8 @@ export function SolanaLaunchClaim({
 }) {
   const [pool, setPool] = useState("");
   const [signed, setSigned] = useState<SignedLaunch | null>(null);
+  // the payee the signature names: a person refused at the door signs in again with Google, and that is a new wallet
+  const [signedFor, setSignedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // a pasted launch page or explorer link works as well as the bare address it carries
@@ -78,11 +80,15 @@ export function SolanaLaunchClaim({
 
   // a signature names one pool and one payee: change either and it no longer stands
   useEffect(() => {
-    if (signed && (signed.pool !== address || !payee)) {
+    if (!signed) return;
+    const otherPayee = !!payee && !!signedFor && payee.toLowerCase() !== signedFor.toLowerCase();
+    if (signed.pool !== address || !payee || otherPayee) {
       setSigned(null);
+      setSignedFor(null);
       onChange(null);
+      if (otherPayee) setProblem("You're signed in with another account now, so sign again: the message names the wallet Sage pays.");
     }
-  }, [address, payee, signed, onChange]);
+  }, [address, payee, signed, signedFor, onChange]);
 
   const sign = async () => {
     setProblem(null);
@@ -111,6 +117,7 @@ export function SolanaLaunchClaim({
       }
       const next = { pool: address, wallet, signature: b58encode(sig) };
       setSigned(next);
+      setSignedFor(payee);
       onChange(next);
     } catch {
       setProblem("The signature was cancelled. Nothing was sent.");

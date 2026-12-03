@@ -39,9 +39,11 @@ export interface TicketProps {
   onOpen?: () => void;
   /** Sage read this answer and held it for the builder, who is the one reading this ticket */
   heldForYou?: boolean;
+  /** the answer passed and its payment is waiting out the short safety window: said on the tester's own ticket */
+  passed?: boolean;
 }
 
-export function Ticket({ handle, words, state, amount, reason, meta, href, land, byBuilder, onOpen, heldForYou }: TicketProps) {
+export function Ticket({ handle, words, state, amount, reason, meta, href, land, byBuilder, onOpen, heldForYou, passed }: TicketProps) {
   const inner = (
     <>
       <span className="sg-ticket-body">
@@ -56,6 +58,8 @@ export function Ticket({ handle, words, state, amount, reason, meta, href, land,
             </>
           ) : heldForYou && state === "checking" ? (
             "Held for you to read"
+          ) : passed && state === "checking" ? (
+            "Passed. The payment is on its way"
           ) : byBuilder && state === "checking" ? (
             "Waiting for the builder to read the answer"
           ) : byBuilder && state === "paid" ? (
