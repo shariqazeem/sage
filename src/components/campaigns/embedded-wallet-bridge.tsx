@@ -26,10 +26,13 @@ export interface EmbeddedWallet {
    * and never fatal: a provider that does not care about the mismatch still signs.
    */
   getWalletClient: (chainId?: number) => Promise<WalletClient | null>;
+  /** how this browser signed in to hold it, as a person reads it ("Google sign-in"), when Privy says */
+  via?: string;
 }
 
 export function EmbeddedWalletBridge({ onChange }: { onChange: (w: EmbeddedWallet | null) => void }) {
-  const { ready, authenticated } = usePrivy();
+  const { ready, authenticated, user } = usePrivy();
+  const via = user?.google ? "Google sign-in" : user?.twitter ? "X sign-in" : user?.email ? "email sign-in" : undefined;
   const { wallets } = useWallets();
   useEffect(() => {
     if (!ready || !authenticated) {
@@ -44,6 +47,7 @@ export function EmbeddedWalletBridge({ onChange }: { onChange: (w: EmbeddedWalle
     const address = w.address as `0x${string}`;
     onChange({
       address,
+      via,
       getWalletClient: async (chainId?: number) => {
         try {
           if (chainId != null) await w.switchChain(chainId).catch(() => {});
@@ -54,6 +58,6 @@ export function EmbeddedWalletBridge({ onChange }: { onChange: (w: EmbeddedWalle
         }
       },
     });
-  }, [ready, authenticated, wallets, onChange]);
+  }, [ready, authenticated, wallets, onChange, via]);
   return null;
 }

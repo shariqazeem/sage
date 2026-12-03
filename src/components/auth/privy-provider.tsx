@@ -1,8 +1,11 @@
 "use client";
 
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
-import { useEffect } from "react";
-import { SIGNED_OUT_EVENT } from "@/lib/auth/use-founder-session";
+import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { backFromSignIn, clearSignIn, finishSignIn, signInPending, useSignInStatus } from "@/lib/auth/sign-in-resume";
+import { SIGNED_OUT_EVENT, refreshFounderSession } from "@/lib/auth/use-founder-session";
 import { ARC_MAINNET_CHAIN_ID, DEFAULT_EVM_LAUNCH_CHAIN, GOAT_MAINNET_CHAIN_ID, viemChainFor } from "@/lib/deputy/networks";
 
 /**
@@ -20,11 +23,70 @@ function EndPrivySessionOnSignOut() {
   const { ready, authenticated, logout } = usePrivy();
   useEffect(() => {
     const onSignedOut = () => {
+      // a sign-in still marked as under way must not finish after the person left
+      clearSignIn();
       if (ready && authenticated) void logout().catch(() => undefined);
     };
     window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
   }, [ready, authenticated, logout]);
+  return null;
+}
+
+/**
+ * FINISHES THE SIGN-IN WHEREVER THE PERSON LANDS (3 Dec 2026). Google and X come back by a full page load, so
+ * the button that started the sign-in is gone; this never unmounts. It finishes only a sign-in the person
+ * started here in the last 15 minutes (`signInPending`), and only when Privy's session ARRIVES (the page loads
+ * with it, or it turns on) or a button asks (`kicks`): never on a re-render with a session that is merely
+ * there, and never on one a button is ending. Back from Google, it says so while it works, and says why if it
+ * fails.
+ */
+export function FinishSignIn() {
+  const { ready, authenticated, user, createWallet, getAccessToken, logout } = usePrivy();
+  const router = useRouter();
+  const status = useSignInStatus();
+  const seen = useRef<{ authenticated: boolean; kicks: number } | null>(null);
+  // read after mount, never while rendering, so the server's markup and the first client render agree
+  const [returning, setReturning] = useState(false);
+
+  useEffect(() => {
+    if (signInPending() && backFromSignIn()) setReturning(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const before = seen.current;
+    seen.current = { authenticated, kicks: status.kicks };
+    if (!authenticated) return;
+    const arrived = !before || !before.authenticated;
+    const kicked = !!before && before.kicks !== status.kicks;
+    if ((!arrived && !kicked) || !signInPending()) return;
+    void finishSignIn({ user, createWallet, getAccessToken, logout }).then(async (ok) => {
+      if (!ok) return;
+      setReturning(false);
+      await refreshFounderSession();
+      router.refresh();
+    });
+  }, [ready, authenticated, status.kicks, user, createWallet, getAccessToken, logout, router]);
+
+  if (!returning) return null;
+  if (status.phase === "finishing") {
+    return (
+      <div className="es-resume" role="status">
+        <Loader2 size={15} className="sg-spin" aria-hidden /> Signing you in…
+      </div>
+    );
+  }
+  if (status.phase === "failed" && status.error) {
+    return (
+      <div className="es-resume" role="alert">
+        <span>{status.error}</span>
+        <button type="button" className="es-resume-close" onClick={() => setReturning(false)}>
+          Close
+        </button>
+      </div>
+    );
+  }
   return null;
 }
 
@@ -55,6 +117,7 @@ export function SagePrivyProvider({ appId, children }: { appId: string | null; c
       }}
     >
       <EndPrivySessionOnSignOut />
+      <FinishSignIn />
       {children}
     </PrivyProvider>
   );

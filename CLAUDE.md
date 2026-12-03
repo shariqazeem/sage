@@ -189,6 +189,14 @@
 >   - Wallets are found by injected provider first, then by the Wallet Standard (`src/lib/wallet/solana-wallets.ts`).
 >   - Inside an app's own browser, the Google-only sign-in says Google won't open there and hands over the page's
 >     link (`inAppBrowser`).
+> - **Google and X sign-in come back by a full page load (3 Dec).** Privy 3 never uses a popup for them
+>   (`window.location.assign`), so the button that waited to finish Sage's half was gone when Google sent the
+>   person back: they came back signed in to Privy and out of Sage, and went round (the founder too). Now the click
+>   writes down that a sign-in is under way (`markSignInStarted`, localStorage, 15 minutes) and `FinishSignIn`, which
+>   never unmounts (in the Privy provider), finishes it wherever they land. It acts only when Privy's session arrives
+>   or a button asks (`kicks`), never on a session that is merely there or one a button is ending
+>   (`src/lib/auth/sign-in-resume.ts`). The test page offers "Switch to 0x…" when Sage's session and the browser's
+>   Google sign-in hold different wallets, and opens the form after Google if the person had tapped "Take a place".
 > - **An operator-written job** (`POST /api/admin/direct`, SAGE_ADMIN_SECRET): the same direct-campaign spec, owned
 >   by a named founder wallet, which funds it from its own wallet. `node scripts/scrip-launch-job.mjs <wallet>
 >   [places] [usd]` (`--dry` prints it) writes the Scrip job; its data is `scripts/scrip-launch-spec.mjs`, held

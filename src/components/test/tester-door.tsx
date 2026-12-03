@@ -13,6 +13,7 @@ import { Button, ButtonLink } from "@/components/sage/button";
 import { SignInSheet } from "@/components/sage/sign-in-sheet";
 import { Ticket, type TicketState } from "@/components/sage/ticket";
 import { useSiwe } from "@/lib/auth/use-siwe";
+import { markSignInStarted, useSignInStatus } from "@/lib/auth/sign-in-resume";
 import { refreshFounderSession, useFounderSession } from "@/lib/auth/use-founder-session";
 import { composeAccount, evidencePrompts, hasAnyAnswer, unansweredPrompts } from "@/lib/campaigns/evidence-answers";
 import { AGAIN, AGAIN_TAP, composeCoreAccount, CORE_PARTS, isCoreMission, REACHED, REACHED_TAP, type Again, type Reached } from "@/lib/core-test/shape";
@@ -29,6 +30,33 @@ const emailDoor = (): boolean => !!process.env.NEXT_PUBLIC_PRIVY_LOGIN_APP_ID?.t
 const usd = (base: number): string => `$${(base / 1_000_000).toFixed(2)}`;
 /** The accounts the tester door accepts, as a person reads them: X only once it is switched on. */
 const SOCIAL = LOGIN_WITH_X ? "Google or X" : "Google";
+
+/**
+ * "Take a place", remembered across the trip to Google (3 Dec 2026). Google signs a person in by leaving the page,
+ * so the sheet that would have opened the form on their return is gone. The tap is kept in this tab for 15
+ * minutes and read once, when they come back signed in.
+ */
+const TAKE_KEY = "sage:take";
+const TAKE_FRESH_MS = 15 * 60_000;
+function takeMark(testId: string): void {
+  try {
+    window.sessionStorage.setItem(TAKE_KEY, JSON.stringify({ test: testId, at: Date.now() }));
+  } catch {
+    /* storage refused: they tap "Take a place" once more */
+  }
+}
+function tookPlace(testId: string): boolean {
+  try {
+    const raw = window.sessionStorage.getItem(TAKE_KEY);
+    if (!raw) return false;
+    const mark = JSON.parse(raw) as { test?: string; at?: number };
+    if (mark.test !== testId) return false;
+    window.sessionStorage.removeItem(TAKE_KEY);
+    return typeof mark.at === "number" && Date.now() - mark.at < TAKE_FRESH_MS;
+  } catch {
+    return false;
+  }
+}
 
 /** What the server says about the signed-in person's own answer (GET /api/campaigns/<id>/me). */
 interface Mine {
@@ -147,6 +175,22 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
   // the stamp lands once, on the render where this person's answer BECOMES paid
   const wasPaid = useRef<boolean | null>(null);
   const [land, setLand] = useState(false);
+  // Signed in to Sage with one wallet while this browser's Google or email sign-in holds another (a sign-in
+  // that came back from Google and never finished, before 3 Dec): the answer can only be signed by the wallet
+  // Sage pays, so offer the one the sign-in holds, switched here without leaving the page or the answer.
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
+  const signIn = useSignInStatus();
+  useEffect(() => {
+    if (switchTo && address && address.toLowerCase() === switchTo.toLowerCase()) {
+      setSwitchTo(null);
+      setError(null);
+    }
+  }, [address, switchTo]);
+  // A person who tapped "Take a place" and signed in with Google comes back on a fresh page: open the form for
+  // them, as the sheet would have, once they are signed in (`takeMark`, kept for 15 minutes).
+  useEffect(() => {
+    if (address && tookPlace(view.id)) setStarted(true);
+  }, [address, view.id]);
 
   const prompts = evidencePrompts(mission.evidenceList);
   // The core mission (every test has one) asks four questions and two taps. Each answer is kept to one
@@ -223,6 +267,14 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
       }
       const walletClient = signerIsEmbedded && embedded ? await embedded.getWalletClient(view.chainId) : signerIsInjected ? wallet.getWalletClient(view.chainId) : null;
       if (!walletClient) {
+        if (embedded && !signerIsEmbedded && !signerIsInjected) {
+          // this browser's sign-in holds another wallet than the session: offer it, switched in place
+          setSwitchTo(embedded.address);
+          setError(
+            `You're signed in to Sage with ${short(address)}, but your ${embedded.via ?? "sign-in"} holds ${short(embedded.address)}. Sage pays the wallet that signs your answer, so switch to ${short(embedded.address)} and send again. Your answer stays here.`,
+          );
+          return;
+        }
         setError(
           emailDoor() && !embedded && !signerIsInjected
             ? "Your account's wallet is still opening. Try again in a moment; if this stays, sign out and sign in again."
@@ -378,6 +430,8 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
               if (signedIn && !needsSocial) setStarted(true);
               else {
                 setWhy(needsSocial ? `Sign in with ${SOCIAL} to take a place in this test. It keeps one person to one place.` : null);
+                // Google comes back on a fresh page: remember the tap, so the form is open when they land
+                takeMark(view.id);
                 setAsk(true);
               }
             }}
@@ -481,7 +535,19 @@ function MissionDoor({ view, mission, onChanged }: { view: LiveView; mission: Li
               <p className="sg-small sg-note-problem" role="alert">
                 {error}
               </p>
-            ) : core && coreMissing > 0 ? (
+            ) : null}
+            {error && switchTo ? (
+              <Button type="button" variant="quiet" size="sm" disabled={signIn.phase === "finishing"} onClick={() => markSignInStarted({ kick: true })}>
+                {signIn.phase === "finishing" ? <Loader2 size={14} className="sg-spin" aria-hidden /> : null}
+                {signIn.phase === "finishing" ? "Switching" : `Switch to ${short(switchTo)}`}
+              </Button>
+            ) : null}
+            {error && switchTo && signIn.phase === "failed" && signIn.error ? (
+              <p className="sg-small sg-note-problem" role="alert">
+                {signIn.error}
+              </p>
+            ) : null}
+            {error ? null : core && coreMissing > 0 ? (
               <p className="sg-small">Answer all four and tap the two choices to send. An honest &ldquo;I got stuck&rdquo; earns the same as &ldquo;I finished&rdquo;.</p>
             ) : (
               <p className="sg-small">You sign once with your wallet to send it. It costs nothing, and nothing moves.</p>
