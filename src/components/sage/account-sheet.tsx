@@ -34,6 +34,11 @@ function nativeAmount(wei: string): string {
  * THE ACCOUNT SHEET, from the avatar. Your wallet (the address, its QR, m.USDC and METIS, add money,
  * send), your record, and the way to the screens the rail used to hold. Sending is the product's own
  * `YourWallet`: this sheet frames it and changes nothing about how money moves.
+ *
+ * The Sage account sits beside the wallet only while it holds money (3 Dec 2026). A paid launcher read
+ * "m.USDC $10.00" over "Sage account, holding $0.00", opened the account and took its $0.00 for their
+ * pay going missing: Sage pays people into this wallet, and the Sage account is a second wallet for
+ * paying people. An empty one stays one tap away, under More.
  */
 export function AccountSheet({ open, address, chain, onClose }: { open: boolean; address: string; chain: "evm" | "starknet" | null; onClose: () => void }) {
   const router = useRouter();
@@ -156,12 +161,12 @@ export function AccountSheet({ open, address, chain, onClose }: { open: boolean;
             <YourWallet address={address} />
           </div>
         ) : null}
-        {treasury?.linked ? (
+        {treasury?.linked && typeof treasury.balanceUsd === "number" && treasury.balanceUsd >= 0.005 ? (
           <div className="sg-acct-card">
             <Link className="sg-acct-row" href="/workspace/account" onClick={onClose}>
               <span>
-                Sage account{typeof treasury.balanceUsd === "number" ? <span className="sg-acct-k">, holding </span> : null}
-                {typeof treasury.balanceUsd === "number" ? <span className="sg-mono">${treasury.balanceUsd.toFixed(2)}</span> : null}
+                Sage account<span className="sg-acct-k">, holding </span>
+                <span className="sg-mono">${treasury.balanceUsd.toFixed(2)}</span>
               </span>
               <ChevronRight size={16} aria-hidden />
             </Link>

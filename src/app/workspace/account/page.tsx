@@ -4,8 +4,12 @@ import "./account.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
+import { erc20Abi, getAddress } from "viem";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Briefcase, ExternalLink, Gauge, ShieldCheck } from "lucide-react";
 import { workspaceContext } from "@/lib/workspaces/context";
+import { walletCreditSignals } from "@/lib/campaigns/credit";
+import { publicClient } from "@/lib/deputy/chain";
+import { paidIntoYourWallet } from "@/lib/treasury/paid-into-wallet";
 import { founderChain, sameFounder } from "@/lib/auth/founder";
 import { getWebTreasuryOn, listWebTreasuries, webTreasuryOpening } from "@/lib/treasury/web";
 import { webTreasuryStatus } from "@/lib/treasury/launch";
@@ -18,7 +22,7 @@ import { configuredLaunchChains, launchClosedReason } from "@/lib/launch/deploym
 import { accountNetworks, moreNetworks } from "@/lib/treasury/account-networks";
 import { getDeputyOverview } from "@/lib/campaigns/overview";
 import { billingAddress } from "@/lib/plans/billing";
-import { chainConfig, explorerAddressUrl, isPausedNetwork, METIS_MAINNET_CHAIN_ID, pausedNetworkReason, STARKNET_MAINNET_KEY } from "@/lib/deputy/networks";
+import { chainConfig, explorerAddressUrl, GOAT_USDC, isPausedNetwork, METIS_MAINNET_CHAIN_ID, pausedNetworkReason, STARKNET_MAINNET_KEY } from "@/lib/deputy/networks";
 import { rewardAligned } from "@/lib/format";
 import { starknetUsdcBalance } from "@/lib/starknet/balance";
 import { starknetAddressUrl } from "@/lib/starknet/explorer";
@@ -27,10 +31,15 @@ import { MoneyCard } from "@/components/account/money-card";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Account" };
+export const metadata = { title: "Sage account" };
 
 /**
- * YOUR ACCOUNT (redrawn 24 Oct 2026): the money Sage pays your people from, in one card.
+ * THE SAGE ACCOUNT (redrawn 24 Oct 2026): the money Sage pays your people from, in one card.
+ *
+ * Named "Sage account" since 3 Dec 2026, as every link to it already was: the avatar's sheet is "Your
+ * account" and holds the person's own wallet, which is where Sage pays them. With both headed "Your
+ * account", the first launcher paid on Metis read this page's $0.00 as their pay going missing. A person Sage
+ * has paid is told here where their pay is (`paidIntoYourWallet`).
  *
  * An Ethereum-style sign-in (an email, or a wallet) gets an account Sage keeps for them on Metis: a
  * Privy-held wallet under a mandate. One card holds what it has (USDC, and the METIS its network fees
@@ -63,6 +72,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const chain = chainConfig(chainId);
   const treasury = getWebTreasuryOn(founder, chainId);
   const more = moreNetworks({ configured, shown: [...nets.primary, ...nets.secondary] });
+  // A person Sage has paid comes here looking for their pay. It is in their own wallet, which this account is not.
+  const paid = (walletCreditSignals(founder)?.record.completions ?? 0) > 0;
+  const ownUsd = paid ? await ownWalletUsd(founder, chainId) : null;
 
   const tab = (id: number) => {
     const has = accounts.some((a) => a.chainId === id);
@@ -87,9 +99,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const head = (
     <header className="ws-head">
       <div>
-        <span className="ws-eyebrow">Account · {chain.name}</span>
-        <h1 className="ws-title">Your account</h1>
-        <p className="ws-sub">The money Sage pays your people from. Add it, swap it, send it. Sage spends it only inside the limit you set.</p>
+        <span className="ws-eyebrow">Sage account · {chain.name}</span>
+        <h1 className="ws-title">Sage account</h1>
+        <p className="ws-sub">The money Sage pays people from when you run a test. Add it, swap it, send it. Sage spends it only inside the limit you set.</p>
+        {paid ? <p className="acct-yours">{paidIntoYourWallet({ address: founder, usd: ownUsd })}</p> : null}
       </div>
       {tabs}
     </header>
@@ -102,7 +115,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <meta httpEquiv="refresh" content="4" />
         {head}
         <section className="acct-card acct-state">
-          <h2>Opening your account…</h2>
+          <h2>Opening your Sage account…</h2>
           <p>This takes a few seconds. The page refreshes itself.</p>
         </section>
       </main>
@@ -117,7 +130,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         {closed ? (
           <section className="acct-card acct-state">
             <span className="ws-chip accent">opening soon</span>
-            <h2>Your account opens here when Sage goes live on {chain.name}.</h2>
+            <h2>Your Sage account opens here when Sage goes live on {chain.name}.</h2>
             <p>{closed} There is nothing to do now. When it opens, you add money to it with USDC or {chain.nativeSymbol} on the {chain.name} network, from an exchange or a wallet.</p>
             {chainId === METIS_MAINNET_CHAIN_ID && (
               <p className="faint">Getting ready? Binance, OKX and other exchanges let you withdraw METIS straight onto the Metis network. Inside Sage you can swap it to USDC and keep a little for network fees.</p>
@@ -125,7 +138,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </section>
         ) : (
           <section className="acct-card acct-state">
-            <h2>Open your account on {chain.name}</h2>
+            <h2>Open your Sage account on {chain.name}</h2>
             <p>
               Sage keeps a wallet for you under a mandate it can&apos;t widen: it can fund your jobs up to the limit you set, and nothing else. You add money, swap and send from here, and money only ever leaves to an address you name.
               {chain.nativeSymbol === "USDC" ? ` On ${chain.name} USDC is the network fee too.` : ` Network fees are paid in ${chain.nativeSymbol} from the account.`}
@@ -221,6 +234,25 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   );
 }
 
+/**
+ * What a person's own wallet holds in USDC on one network, read like `/api/wallet` reads it, or null when the
+ * chain doesn't answer within 2.5 s: the page never waits on it for long, and says where the pay is either way.
+ */
+async function ownWalletUsd(address: string, chainId: number): Promise<number | null> {
+  try {
+    const cfg = chainConfig(chainId);
+    if (!cfg.evm) return null;
+    const read = publicClient(chainId)
+      .readContract({ address: getAddress(cfg.usdcAddress ?? GOAT_USDC), abi: erc20Abi, functionName: "balanceOf", args: [getAddress(address)] })
+      .then((base) => Number(base) / 1_000_000)
+      .catch(() => null);
+    return await Promise.race([read, new Promise<null>((done) => setTimeout(() => done(null), 2500))]);
+  } catch {
+    // a malformed address or a chain with no client: the note still says where the pay is, without a figure
+    return null;
+  }
+}
+
 function ActivityList({ rows }: { rows: ActivityRow[] }) {
   return (
     <ul className="acct-moves">
@@ -244,7 +276,7 @@ function ActivityList({ rows }: { rows: ActivityRow[] }) {
 function Explainer({ compact = false }: { compact?: boolean }) {
   return (
     <section className="ws-card">
-      <div className="ws-card-h"><h2><ShieldCheck size={15} /> How your account works</h2></div>
+      <div className="ws-card-h"><h2><ShieldCheck size={15} /> How your Sage account works</h2></div>
       <ul className="ac-facts">
         <li><b>A wallet Sage keeps for you</b>, born under a mandate: it can create a job&apos;s vault through Sage&apos;s factory, fund it up to your limit, and nothing else.</li>
         <li><b>Money leaves only to an address you name.</b> Each send or swap opens a one-time permit for that move alone, then the account locks again.</li>

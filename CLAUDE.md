@@ -285,8 +285,11 @@ Three rules that keep them from leaking into each other:
   (`POST /api/treasury/withdraw` → `withdrawViaPrivy`, re-locks after). A NEW WORKSPACE OPENS ITS
   ACCOUNT on the default network for any Ethereum-style sign-in (`POST /api/workspaces`, best effort,
   default cap $50); the cap is changed by moving the wallet onto a NEW mandate policy with the same
-  reclaim address (`src/lib/privy/cap.ts`, `PATCH /api/treasury`). The UI name is "your account";
-  "treasury" survives only in code identifiers. A Starknet sign-in cannot hold one (no Ethereum reclaim
+  reclaim address (`src/lib/privy/cap.ts`, `PATCH /api/treasury`). The UI name is "Sage account" (3 Dec
+  2026: the avatar's sheet is "Your account" and holds the person's OWN wallet, where Sage pays them; with
+  both headed "Your account", a paid launcher read the Sage account's $0.00 as their pay going missing. The
+  page now tells a paid person where their pay is, and the sheet shows the Sage account beside the wallet
+  only while it holds money); "treasury" survives only in code identifiers. A Starknet sign-in cannot hold one (no Ethereum reclaim
   address) and every surface says so instead of offering a door that fails (`src/lib/treasury/summary.ts`).
 - **Walletless Telegram** (`@sagedeputybot`): the founder does everything from chat with
   no wallet app — Sage mints a **Privy server wallet** bound to a **mandate policy** and

@@ -141,7 +141,8 @@ export function YourWallet({ address }: { address: string }) {
   const withdrawFromWallet = async (b: Balance, amountBase: bigint) => {
     const need = BigInt(b.feeWei);
     const have = BigInt(b.nativeWei);
-    if (have < need) throw new Error(needsFeeMessage({ chainId: b.chainId, action: "withdrawal", needWei: need, haveWei: have, nativeSymbol: b.nativeSymbol, network: b.network }));
+    // "wallet": this is the person's own wallet, never their Sage account, and the sentence says so
+    if (have < need) throw new Error(needsFeeMessage({ chainId: b.chainId, action: "withdrawal", needWei: need, haveWei: have, nativeSymbol: b.nativeSymbol, network: b.network, holder: "wallet" }));
     setPhase("signing");
     const client = await signerOn(b.chainId);
     // FULLY SPECIFIED, so neither MetaMask nor the email account's wallet fills in fees of its own:

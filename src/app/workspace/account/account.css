@@ -69,6 +69,9 @@
 .acct-done { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 14px; color: var(--ok); }
 .acct-done a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; }
 
+/* where a paid person's pay is: their own wallet, never this account (3 Dec 2026) */
+.acct-yours { margin: 14px 0 0; max-width: 62ch; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--copy); font-size: 14px; line-height: 1.55; color: var(--ink); }
+
 .acct-paused { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--warn-border); border-radius: var(--r-md); background: var(--warn-soft); font-size: 13.5px; line-height: 1.55; color: var(--ink); }
 
 /* the limit, as one sentence with one number */

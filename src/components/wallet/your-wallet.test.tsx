@@ -59,7 +59,8 @@ describe("Your wallet", () => {
     await userEvent.type(screen.getByPlaceholderText(/address to send to/), `0x${"1".repeat(40)}`);
     await userEvent.type(screen.getByPlaceholderText("USDC"), "1");
     await userEvent.click(screen.getByRole("button", { name: "Withdraw" }));
-    expect(await screen.findByText(/needs about 0\.002 METIS for the network fee to send this withdrawal/)).toBeTruthy();
+    // the person's own wallet, never "your account": that name belongs to the Sage account
+    expect(await screen.findByText(/^Your wallet needs about 0\.002 METIS for the network fee to send this withdrawal/)).toBeTruthy();
     expect(screen.getByText(/from Binance, OKX or another exchange/)).toBeTruthy();
   });
 
