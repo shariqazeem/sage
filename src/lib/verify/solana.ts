@@ -3,7 +3,7 @@ import "server-only";
 import { createPublicKey, verify as verifySignature } from "node:crypto";
 
 import type { SolanaLaunchContract, VerificationResult } from "./contract";
-import { b58decode, b58encode, isSolanaAddress, launchClaimMessage, parseLaunchEvidence } from "./solana-claim";
+import { LAUNCH_LINES, WALLET_NOT_LAUNCH, b58decode, b58encode, isSolanaAddress, launchClaimMessage, parseLaunchEvidence } from "./solana-claim";
 
 /**
  * SOLANA, READ DIRECTLY (2 Dec 2026). The check behind a `solana_launch` proof: Sage reads the pool from Solana
@@ -192,6 +192,9 @@ export async function verifySolanaLaunch(
   const now = deps.now ?? Math.floor(Date.now() / 1000);
   const ev = parseLaunchEvidence(input.evidenceUrl, input.note);
   if (ev.addresses.length === 0) {
+    if (ev.wallet && (input.note ?? "").includes(`${LAUNCH_LINES.pool} ${ev.wallet}`)) {
+      return refused("the launcher's wallet was given as the launch", `Your answer gives your wallet's address where your launch's goes. ${WALLET_NOT_LAUNCH}`);
+    }
     return refused("no solana address", "Your answer doesn't name your launch. Paste your pool's address (or your token's) from the launchpad or a Solana explorer.");
   }
 

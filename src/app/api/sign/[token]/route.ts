@@ -66,6 +66,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   const wallet = typeof body.wallet === "string" ? body.wallet.trim() : "";
   const signature = typeof body.signature === "string" ? body.signature.trim() : "";
   if (!isSolanaAddress(wallet) || !/^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(signature)) return no(400, "Your wallet didn't return a signature. Try again.");
+  if (wallet === h.pool) {
+    // a pool can never sign: the address given as the launch was the launcher's own wallet
+    return no(400, "That's your wallet's address, not your launch's. Go back to the test page, paste your launch's page link or its pool address, and make a new link.");
+  }
   if (!verifySolanaSignature(launchClaimMessage(h.pool, h.payee, h.campaignId), signature, wallet)) {
     return no(400, "That signature doesn't match the message. Sign again.");
   }

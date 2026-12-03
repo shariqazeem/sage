@@ -171,6 +171,13 @@ describe("checking a launch", () => {
     expect(c.result.publicDetail).toMatch(/didn't launch this pool/);
   });
 
+  it("says so when the answer gives the launcher's own wallet where the launch goes (the DHOOM answer)", async () => {
+    const note = answer(k.wallet, k.wallet, k.sign(launchClaimMessage(k.wallet, PAYEE, TEST)));
+    const c = await verifySolanaLaunch(CONTRACT, { evidenceUrl: `https://solscan.io/account/${k.wallet}`, note, payee: PAYEE, testId: TEST, notBefore: JOB_LIVE }, { reader: reader(accounts), now: live + 60 });
+    expect(c.result.verified).toBe(false);
+    expect(c.result.publicDetail).toMatch(/gives your wallet's address where your launch's goes/);
+  });
+
   it("refuses an address that is no launch at all", async () => {
     const c = await run(signed, reader({}));
     expect(c.result.verified).toBe(false);

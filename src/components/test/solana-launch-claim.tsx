@@ -5,7 +5,7 @@ import { Check, Copy, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/sage/button";
 import { short } from "@/lib/format";
-import { LAUNCH_LINES, addressIn, b58encode, isSolanaAddress, launchClaimMessage } from "@/lib/verify/solana-claim";
+import { LAUNCH_LINES, WALLET_NOT_LAUNCH, addressIn, b58encode, isSolanaAddress, launchClaimMessage } from "@/lib/verify/solana-claim";
 import { WalletProblem, useSolanaWallets, walletAppLinks, type SolanaWallet } from "@/lib/wallet/solana-wallets";
 
 /**
@@ -107,6 +107,10 @@ export function SolanaLaunchClaim({
       const out = await wallet.sign(new TextEncoder().encode(launchClaimMessage(address, payee, testId)));
       if (!isSolanaAddress(out.wallet)) {
         setProblem("Your wallet didn't share its address. Unlock it and try again.");
+        return;
+      }
+      if (out.wallet === address) {
+        setProblem(WALLET_NOT_LAUNCH);
         return;
       }
       setFromApp(false);

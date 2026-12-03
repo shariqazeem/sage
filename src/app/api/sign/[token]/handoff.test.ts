@@ -116,6 +116,15 @@ describe("signing through the link", () => {
     expect((await send(token, { wallet: launcher.address, signature: signed(launcher.key, launchClaimMessage(POOL, PAYEE, "gig-1")) })).status).toBe(200);
   });
 
+  it("refuses a signature from the very address the link names as the launch: that was the launcher's wallet", async () => {
+    const launcher = keypair();
+    const token = ((await (await make({ mission: "0xm1", pool: launcher.address })).json()) as { token: string }).token;
+    const res = await send(token, { wallet: launcher.address, signature: signed(launcher.key, launchClaimMessage(launcher.address, PAYEE, "gig-1")) });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toMatch(/your wallet's address, not your launch's/);
+    expect(((await (await read(token)).json()) as { signed: boolean }).signed).toBe(false);
+  });
+
   it("hands the signature back only to the session the link pays; anyone else sees that it is signed", async () => {
     const token = await linkToken();
     const launcher = keypair();

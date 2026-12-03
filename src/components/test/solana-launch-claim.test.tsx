@@ -95,6 +95,16 @@ describe("proving a launch is yours", () => {
     expect(screen.getByRole("button", { name: /Sign with your Solana wallet/ })).toBeTruthy();
   });
 
+  it("won't take the wallet's own address as the launch: a pool can never sign", async () => {
+    phantom();
+    const onChange = vi.fn();
+    render(claim({ onChange }));
+    paste(CREATOR);
+    fireEvent.click(await screen.findByRole("button", { name: /Sign with your Solana wallet/ }, { timeout: 3000 }));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringMatching(/your wallet's address, not your launch's/));
+    expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ wallet: CREATOR }));
+  });
+
   it("won't sign something that is not a Solana address", async () => {
     phantom();
     render(claim());

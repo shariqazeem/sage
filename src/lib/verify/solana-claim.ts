@@ -80,6 +80,13 @@ export function launchClaimMessage(pool: string, payee: string, testId: string):
   return ["Sage: this launch is mine.", `Pool: ${pool}`, `Pay: ${payee.toLowerCase()}`, `Test: ${testId}`].join("\n");
 }
 
+/**
+ * A launcher who pasted their own wallet's address where the launch goes (3 Dec 2026: the DHOOM answer, whose
+ * "Pool" and "Solana wallet" lines were the same address). A pool can never sign, so a signature from the very
+ * address given as the launch means the launch was never named.
+ */
+export const WALLET_NOT_LAUNCH = "That's your wallet's address, not your launch's. Paste your launch's page link or its pool address, then sign again.";
+
 /** The lines the test page writes into an answer, read back the same way by the judge. */
 export const LAUNCH_LINES = { pool: "Pool:", wallet: "Solana wallet:", signature: "Solana signature:" } as const;
 
