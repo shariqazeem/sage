@@ -137,6 +137,23 @@ describe("checking a launch", () => {
     expect(c.result.verified).toBe(true);
   });
 
+  it("takes a claim naming the token's address the launcher pasted, as the claim box signs it (the TROY answer)", async () => {
+    const mint = decodeDbcPool(PUBLIC.address, DBC_PROGRAM, good)!.baseMint;
+    const r = reader({ ...accounts, [mint]: { owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", data: new Uint8Array(82) } }, { [mint]: [PUBLIC.address] });
+    const check = (note: string) => verifySolanaLaunch(CONTRACT, { evidenceUrl: `https://solscan.io/account/${mint}`, note, payee: PAYEE, testId: TEST, notBefore: JOB_LIVE }, { reader: r, now: live + 60 });
+    const c = await check(answer(mint, k.wallet, k.sign(launchClaimMessage(mint, PAYEE, TEST))));
+    expect(c.result.verified).toBe(true);
+    expect(c.launch?.address).toBe(PUBLIC.address);
+    // still bound to this payout wallet, this job and the launch's creator
+    expect((await check(answer(mint, k.wallet, k.sign(launchClaimMessage(mint, "0x2222222222222222222222222222222222222222", TEST))))).result.verified).toBe(false);
+    expect((await check(answer(mint, k.wallet, k.sign(launchClaimMessage(mint, PAYEE, "another-job"))))).result.verified).toBe(false);
+    const stranger = keypair();
+    expect((await check(answer(mint, k.wallet, stranger.sign(launchClaimMessage(mint, PAYEE, TEST))))).result.verified).toBe(false);
+    // a claim naming some other token is not a claim on this launch
+    const otherMint = keypair().wallet;
+    expect((await check(answer(mint, k.wallet, k.sign(launchClaimMessage(otherMint, PAYEE, TEST))))).result.verified).toBe(false);
+  });
+
   it("refuses a launch on the demonstration config, or anyone else's launchpad", async () => {
     const r = reader({ [PUBLIC.address]: { owner: DBC_PROGRAM, data: poolBytes({ creator: k.wallet, liveAt: live, config: SCRIP_CONFIGS.qqqxDemonstration }) } });
     const c = await run(signed, r);

@@ -250,7 +250,13 @@ export async function verifySolanaLaunch(
       "The wallet you signed with didn't launch this pool. Sign with the Solana wallet that launched it.",
     );
   }
-  if (!verifySolanaSignature(launchClaimMessage(pool.address, input.payee, input.testId), ev.signature, pool.creator)) {
+  // The claim names the address the launcher pasted, which the claim box signs as it is: the pool's own, or
+  // its token's, which is what most people copy (3 Dec 2026: an honest launch was held for signing its token's
+  // address). Both name this one launch (the pool was found from its token), and only its creator can sign.
+  const { address: poolAddress, baseMint, creator } = pool;
+  const signature = ev.signature;
+  const named = [poolAddress, baseMint];
+  if (!named.some((a) => verifySolanaSignature(launchClaimMessage(a, input.payee, input.testId), signature, creator))) {
     return refused(
       "claim signature does not verify against the creator",
       "That signature isn't from the wallet that launched this pool, or it was made for another pool or payout wallet. Sign again on the test page with the wallet you launched from.",
